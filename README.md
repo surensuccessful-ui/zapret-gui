@@ -174,6 +174,14 @@ The GUI connects a zapret folder, installs the chosen strategy as a Windows serv
 
 By default the app **registers itself in Windows Startup**. The close button **hides the window to the tray**; bypass keeps running.
 
+### What's new in 1.1.0
+
+- New look: compact window, side navigation, availability cards, one type scale and WCAG AA contrast.
+- Light and dark themes — toggle in the header, the choice is remembered.
+- The start button follows the state: “Install zapret” → “Install and configure” → “Start”.
+- Service installation fixed: `New-Service` instead of `sc create` with a broken `binPath`, absolute paths in engine arguments.
+- Friendly messages instead of raw exceptions: no zapret, no winws, no rights, engine did not start, service died.
+
 ### What's new in 1.0.32
 
 - Supports Flowseal 2.0.0 and older 1.x builds. If the service fails to start after an update, the app returns to the previous build.
