@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-# ZAPRET GUI — универсальная оболочка для любой сборки zapret-discord-youtube.
+# ПРОРЫВ — универсальная оболочка для любой сборки zapret-discord-youtube.
 $ErrorActionPreference = 'Stop'
 $script:GithubVersionUrl = 'https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/.service/version.txt'
 $script:GithubReleasesUrl = 'https://github.com/Flowseal/zapret-discord-youtube/releases/latest'
@@ -47,7 +47,7 @@ $script:StartInTray = $false
 $script:ShowUpdatedNotice = $false
 $script:UiProbe = $false
 $script:GuiAutostartTaskName = 'ZapretGUI'
-$script:GuiAutostartRunName = 'ZAPRET GUI'
+$script:GuiAutostartRunName = 'ПРОРЫВ'
 foreach ($launchArg in $script:LaunchArgs) {
     if ($launchArg -eq '-tray' -or $launchArg -eq '/tray' -or $launchArg -eq '--tray') {
         $script:StartInTray = $true
@@ -198,35 +198,85 @@ public static class ZapretUiHost {
         return (Brush)(new BrushConverter().ConvertFrom(hex));
     }
 
+    public static string DlgCard = "#FFFFFF";
+    public static string DlgBorder = "#D5D7DE";
+    public static string DlgFg = "#101114";
+    public static string DlgMuted = "#747986";
+    public static string DlgAccent = "#0878F9";
+    public static string DlgAccentFg = "#FFFFFF";
+    public static string DlgSecondary = "#F3F5F8";
+    public static string DlgDangerBg = "#FEF2F2";
+    public static string DlgDangerFg = "#B91C1C";
+    public static string DlgDangerBorder = "#FECACA";
+    public static string DlgWarn = "#D97706";
+    public static string DlgSuccess = "#16A34A";
+    public static string DlgDanger = "#DC2626";
+
+    public static object SetDialogTheme(string card, string border, string fg, string muted, string accent,
+            string accentFg, string secondary, string dangerBg, string dangerFg, string dangerBorder,
+            string warn, string success, string danger) {
+        DlgCard = card; DlgBorder = border; DlgFg = fg; DlgMuted = muted;
+        DlgAccent = accent; DlgAccentFg = accentFg; DlgSecondary = secondary;
+        DlgDangerBg = dangerBg; DlgDangerFg = dangerFg; DlgDangerBorder = dangerBorder;
+        DlgWarn = warn; DlgSuccess = success; DlgDanger = danger;
+        return true;
+    }
+
     static Button MakeAskButton(string text, string result, string bgHex, string fgHex, Window dlg) {
+        return MakeAskButton(text, result, bgHex, fgHex, dlg, null);
+    }
+
+    static Button MakeAskButton(string text, string result, string bgHex, string fgHex, Window dlg, string borderHex) {
         Button btn = new Button();
         btn.Content = text;
         btn.MinWidth = 108;
-        btn.Height = 38;
+        btn.Height = 40;
         btn.Margin = new Thickness(8, 0, 0, 0);
-        btn.Padding = new Thickness(16, 0, 16, 0);
+        btn.Padding = new Thickness(18, 0, 18, 0);
         btn.FontSize = 14;
         btn.FontWeight = FontWeights.SemiBold;
         btn.Cursor = Cursors.Hand;
         btn.Foreground = HexBrush(fgHex);
         btn.Background = HexBrush(bgHex);
-        btn.BorderThickness = new Thickness(0);
+        btn.BorderThickness = new Thickness(borderHex == null ? 0 : 1);
+        if (borderHex != null) btn.BorderBrush = HexBrush(borderHex);
         ControlTemplate tpl = new ControlTemplate(typeof(Button));
         FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
         border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
         border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
         FrameworkElementFactory presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
         presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
         border.AppendChild(presenter);
         tpl.VisualTree = border;
+        Trigger hover = new Trigger();
+        hover.Property = UIElement.IsMouseOverProperty;
+        hover.Value = true;
+        hover.Setters.Add(new Setter(UIElement.OpacityProperty, 0.86));
+        tpl.Triggers.Add(hover);
+        Trigger pressed = new Trigger();
+        pressed.Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty;
+        pressed.Value = true;
+        pressed.Setters.Add(new Setter(UIElement.OpacityProperty, 0.72));
+        tpl.Triggers.Add(pressed);
+        Trigger disabled = new Trigger();
+        disabled.Property = UIElement.IsEnabledProperty;
+        disabled.Value = false;
+        disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45));
+        tpl.Triggers.Add(disabled);
         btn.Template = tpl;
         btn.Click += delegate(object s, RoutedEventArgs e) {
             _dialogResult = result;
             dlg.Close();
         };
         return btn;
+    }
+
+    static Button SecondaryButton(string text, string result, Window dlg) {
+        return MakeAskButton(text, result, DlgSecondary, DlgFg, dlg, DlgBorder);
     }
 
     static Window CreateAskWindow(string title, string body, string buttons) {
@@ -241,27 +291,27 @@ public static class ZapretUiHost {
         dlg.FontFamily = new FontFamily("Segoe UI");
 
         Border chrome = new Border();
-        chrome.Background = HexBrush("#2B2D31");
-        chrome.BorderBrush = HexBrush("#1E1F22");
+        chrome.Background = HexBrush(DlgCard);
+        chrome.BorderBrush = HexBrush(DlgBorder);
         chrome.BorderThickness = new Thickness(1);
-        chrome.CornerRadius = new CornerRadius(8);
-        chrome.Padding = new Thickness(20);
+        chrome.CornerRadius = new CornerRadius(14);
+        chrome.Padding = new Thickness(22);
 
         StackPanel root = new StackPanel();
         TextBlock titleBlock = new TextBlock();
         titleBlock.Text = title;
-        titleBlock.FontSize = 16;
+        titleBlock.FontSize = 17;
         titleBlock.FontWeight = FontWeights.Bold;
-        titleBlock.Foreground = HexBrush("#F2F3F5");
+        titleBlock.Foreground = HexBrush(DlgFg);
         titleBlock.TextWrapping = TextWrapping.Wrap;
         root.Children.Add(titleBlock);
 
         TextBlock bodyBlock = new TextBlock();
         bodyBlock.Text = body;
         bodyBlock.FontSize = 14;
-        bodyBlock.Foreground = HexBrush("#B5BAC1");
+        bodyBlock.Foreground = HexBrush(DlgMuted);
         bodyBlock.TextWrapping = TextWrapping.Wrap;
-        bodyBlock.Margin = new Thickness(0, 12, 0, 20);
+        bodyBlock.Margin = new Thickness(0, 12, 0, 22);
         root.Children.Add(bodyBlock);
 
         StackPanel row = new StackPanel();
@@ -269,17 +319,17 @@ public static class ZapretUiHost {
         row.HorizontalAlignment = HorizontalAlignment.Right;
         string mode = (buttons == null || buttons.Length == 0) ? "OK" : buttons;
         if (mode == "YesNoCancel") {
-            row.Children.Add(MakeAskButton("Отмена", "Cancel", "#4E5058", "#DBDEE1", dlg));
-            row.Children.Add(MakeAskButton("Нет", "No", "#4E5058", "#DBDEE1", dlg));
-            row.Children.Add(MakeAskButton("Да", "Yes", "#5865F2", "#FFFFFF", dlg));
+            row.Children.Add(SecondaryButton("Отмена", "Cancel", dlg));
+            row.Children.Add(SecondaryButton("Нет", "No", dlg));
+            row.Children.Add(MakeAskButton("Да", "Yes", DlgAccent, DlgAccentFg, dlg));
         } else if (mode == "YesNo") {
-            row.Children.Add(MakeAskButton("Нет", "No", "#4E5058", "#DBDEE1", dlg));
-            row.Children.Add(MakeAskButton("Да", "Yes", "#5865F2", "#FFFFFF", dlg));
+            row.Children.Add(SecondaryButton("Нет", "No", dlg));
+            row.Children.Add(MakeAskButton("Да", "Yes", DlgAccent, DlgAccentFg, dlg));
         } else if (mode == "UpdateSkip") {
-            row.Children.Add(MakeAskButton("Пропустить", "Skip", "#4E5058", "#DBDEE1", dlg));
-            row.Children.Add(MakeAskButton("Обновить", "Update", "#248046", "#FFFFFF", dlg));
+            row.Children.Add(SecondaryButton("Пропустить", "Skip", dlg));
+            row.Children.Add(MakeAskButton("Обновить", "Update", DlgAccent, DlgAccentFg, dlg));
         } else {
-            row.Children.Add(MakeAskButton("Понятно", "OK", "#5865F2", "#FFFFFF", dlg));
+            row.Children.Add(MakeAskButton("Понятно", "OK", DlgAccent, DlgAccentFg, dlg));
         }
         root.Children.Add(row);
         chrome.Child = root;
@@ -311,13 +361,13 @@ public static class ZapretUiHost {
         if (_aboutStatus == null) return false;
         _aboutStatus.Text = status == null ? "" : status;
         if (canUpdate) {
-            _aboutStatus.Foreground = HexBrush("#E8C36A");
+            _aboutStatus.Foreground = HexBrush(DlgWarn);
         } else if (status != null && status.IndexOf("Не удалось") >= 0) {
-            _aboutStatus.Foreground = HexBrush("#F23F42");
+            _aboutStatus.Foreground = HexBrush(DlgDanger);
         } else if (status != null && status.IndexOf("Проверяю") >= 0) {
-            _aboutStatus.Foreground = HexBrush("#E8C36A");
+            _aboutStatus.Foreground = HexBrush(DlgWarn);
         } else {
-            _aboutStatus.Foreground = HexBrush("#3DDC97");
+            _aboutStatus.Foreground = HexBrush(DlgSuccess);
         }
         if (_aboutUpdate != null) {
             _aboutUpdate.Visibility = canUpdate ? Visibility.Visible : Visibility.Collapsed;
@@ -345,24 +395,24 @@ public static class ZapretUiHost {
         dlg.FontFamily = new FontFamily("Segoe UI");
 
         Border chrome = new Border();
-        chrome.Background = HexBrush("#2B2D31");
-        chrome.BorderBrush = HexBrush("#1E1F22");
+        chrome.Background = HexBrush(DlgCard);
+        chrome.BorderBrush = HexBrush(DlgBorder);
         chrome.BorderThickness = new Thickness(1);
-        chrome.CornerRadius = new CornerRadius(8);
-        chrome.Padding = new Thickness(20);
+        chrome.CornerRadius = new CornerRadius(14);
+        chrome.Padding = new Thickness(22);
 
         StackPanel root = new StackPanel();
         TextBlock titleBlock = new TextBlock();
         titleBlock.Text = "О программе";
-        titleBlock.FontSize = 16;
+        titleBlock.FontSize = 17;
         titleBlock.FontWeight = FontWeights.Bold;
-        titleBlock.Foreground = HexBrush("#F2F3F5");
+        titleBlock.Foreground = HexBrush(DlgFg);
         root.Children.Add(titleBlock);
 
         TextBlock bodyBlock = new TextBlock();
         bodyBlock.TextWrapping = TextWrapping.Wrap;
         bodyBlock.FontSize = 14;
-        bodyBlock.Foreground = HexBrush("#B5BAC1");
+        bodyBlock.Foreground = HexBrush(DlgMuted);
         bodyBlock.Margin = new Thickness(0, 12, 0, 8);
         bodyBlock.Text = "Версия: " + (version ?? "") + "\n"
             + "Дата выпуска: " + (released ?? "—") + "\n\n"
@@ -377,13 +427,13 @@ public static class ZapretUiHost {
         _aboutStatus.FontSize = 13;
         _aboutStatus.Margin = new Thickness(0, 0, 0, 16);
         _aboutStatus.Text = string.IsNullOrWhiteSpace(status) ? "Проверяю GitHub..." : status;
-        _aboutStatus.Foreground = HexBrush("#E8C36A");
+        _aboutStatus.Foreground = HexBrush(DlgWarn);
         root.Children.Add(_aboutStatus);
 
         StackPanel row = new StackPanel();
         row.Orientation = Orientation.Horizontal;
         row.HorizontalAlignment = HorizontalAlignment.Right;
-        Button github = MakeAskButton("GitHub", "GitHub", "#5865F2", "#FFFFFF", dlg);
+        Button github = MakeAskButton("GitHub", "GitHub", DlgAccent, DlgAccentFg, dlg);
         github.Click += delegate(object s, RoutedEventArgs e) {
             try {
                 Process.Start(new ProcessStartInfo("https://github.com/surensuccessful-ui/zapret-gui") { UseShellExecute = true });
@@ -391,13 +441,13 @@ public static class ZapretUiHost {
             _dialogResult = "OK";
         };
         row.Children.Add(github);
-        _aboutSkip = MakeAskButton("Пропустить", "Skip", "#4E5058", "#DBDEE1", dlg);
+        _aboutSkip = SecondaryButton("Пропустить", "Skip", dlg);
         _aboutSkip.Visibility = canUpdate ? Visibility.Visible : Visibility.Collapsed;
         row.Children.Add(_aboutSkip);
-        _aboutUpdate = MakeAskButton("Обновить", "Update", "#248046", "#FFFFFF", dlg);
+        _aboutUpdate = MakeAskButton("Обновить", "Update", DlgAccent, DlgAccentFg, dlg);
         _aboutUpdate.Visibility = canUpdate ? Visibility.Visible : Visibility.Collapsed;
         row.Children.Add(_aboutUpdate);
-        row.Children.Add(MakeAskButton("Понятно", "OK", "#4E5058", "#DBDEE1", dlg));
+        row.Children.Add(SecondaryButton("Понятно", "OK", dlg));
         root.Children.Add(row);
         chrome.Child = root;
         dlg.Content = chrome;
@@ -481,6 +531,21 @@ public static class ZapretUiHost {
     }
     public static object MinimizeMain() {
         if (_main != null) _main.WindowState = WindowState.Minimized;
+        return Ok();
+    }
+    public static object ToggleMaximizeMain() {
+        if (_main == null) return Ok();
+        _main.WindowState = _main.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        return Ok();
+    }
+    public static object ToggleMaximizeSettings() {
+        if (_settings == null) return Ok();
+        _settings.WindowState = _settings.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        return Ok();
+    }
+    public static object ToggleMaximizeSiteTest() {
+        if (_siteTest == null) return Ok();
+        _siteTest.WindowState = _siteTest.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         return Ok();
     }
     public static object CloseMain() {
@@ -717,7 +782,7 @@ if (-not $script:UiProbe) {
         if (-not $script:StartInTray) {
             $shown = [ZapretSingleInstance]::SignalShowMain()
             if (-not $shown) {
-                $dupMsg = [ZapretUiHost]::Ask('ZAPRET GUI', "ZAPRET GUI уже запущена и свёрнута в трей.`nОткройте иконку ZAPRET рядом с часами или пункт «Открыть».", 'OK')
+                $dupMsg = [ZapretUiHost]::Ask('ПРОРЫВ', "ПРОРЫВ уже запущен и свёрнут в трей.`nОткройте иконку рядом с часами или пункт «Открыть».", 'OK')
             }
         }
         exit
@@ -810,13 +875,192 @@ function ConvertTo-Brush {
     try { return $script:BrushConv.ConvertFromString($Hex) } catch { return [Windows.Media.Brushes]::LightGray }
 }
 
+$script:UiThemes = @{
+    light = [ordered]@{
+        Bg = '#FFFFFF'; Sidebar = '#F3F5F8'; CardBg = '#F8F8FA'; FieldBg = '#FFFFFF'; FieldBorder = '#D5D7DE'
+        Fg = '#101114'; MutedFg = '#636A76'; Border = '#D5D7DE'
+        Hover = '#ECEEF2'; Selected = '#E8F3FF'; Accent = '#0B63D6'; AccentHover = '#0A57BF'
+        AccentFg = '#FFFFFF'; AccentText = '#0B63D6'; LogoBg = '#0B63D6'; LogoFg = '#FFFFFF'
+        Danger = '#DC2626'; DangerBg = '#FEF2F2'; DangerFg = '#B91C1C'; DangerBorder = '#FECACA'
+        Warn = '#D97706'; WarnBg = '#FFFBEB'; WarnFg = '#92400E'; WarnBorder = '#FDE68A'
+        Success = '#16A34A'; Scrim = '#D9FFFFFF'; Chip = '#EEF2F6'
+    }
+    dark = [ordered]@{
+        Bg = '#212121'; Sidebar = '#171717'; CardBg = '#292929'; FieldBg = '#1B1B1B'; FieldBorder = '#414141'
+        Fg = '#ECECEC'; MutedFg = '#A6A6AF'; Border = '#414141'
+        Hover = '#333333'; Selected = '#263C50'; Accent = '#2563EB'; AccentHover = '#1D4ED8'
+        AccentFg = '#FFFFFF'; AccentText = '#7FB2FF'; LogoBg = '#0B63D6'; LogoFg = '#FFFFFF'
+        Danger = '#EF4444'; DangerBg = '#3A2223'; DangerFg = '#FCA5A5'; DangerBorder = '#5C2F31'
+        Warn = '#F59E0B'; WarnBg = '#3A2F1B'; WarnFg = '#FCD34D'; WarnBorder = '#5C4A26'
+        Success = '#22C55E'; Scrim = '#D91B1B1B'; Chip = '#2E2E2E'
+    }
+}
+$script:UiThemeName = 'light'
+$script:MainWindow = $null
+$script:LightAccentMap = @{
+    '#B5BAC1' = '#747986'; '#8B9BB4' = '#6B7280'; '#949BA4' = '#747986'; '#A9B8C9' = '#6B7280'
+    '#3DDC97' = '#15803D'; '#23A559' = '#15803D'; '#E8C36A' = '#B45309'
+    '#F23F42' = '#DC2626'; '#FF8A8A' = '#B91C1C'; '#6EC6FF' = '#0369A1'
+    '#5865F2' = '#0878F9'; '#A7F2DF' = '#0F766E'; '#FADAA4' = '#B45309'
+    '#E1EFED' = '#1F2937'; '#F2F3F5' = '#101114'; '#C5FFEF' = '#0F766E'
+    '#D7E7E4' = '#1F2937'; '#CFE3E0' = '#1F2937'; '#EDF7F5' = '#101114'
+    '#EAF4F2' = '#101114'; '#B9CFCC' = '#747986'; '#80848E' = '#747986'
+}
+
+function Get-UiThemePalette {
+    param([string]$Name = $script:UiThemeName)
+    if ($Name -and $script:UiThemes.ContainsKey($Name)) { return $script:UiThemes[$Name] }
+    return $script:UiThemes['light']
+}
+
+function Get-UiColor {
+    param([string]$Key, [string]$Name = $script:UiThemeName)
+    $palette = Get-UiThemePalette $Name
+    if ($palette -and $palette.Contains($Key)) { return [string]$palette[$Key] }
+    return '#808080'
+}
+
+function ConvertTo-ThemeBrush {
+    param([string]$Key)
+    return (ConvertTo-Brush (Get-UiColor $Key))
+}
+
+function Get-ThemedAccentColor {
+    param([string]$Hex)
+    if ($script:UiThemeName -ne 'light') { return $Hex }
+    $key = ([string]$Hex).ToUpperInvariant()
+    if ($script:LightAccentMap.ContainsKey($key)) { return [string]$script:LightAccentMap[$key] }
+    return $Hex
+}
+
+function Set-WindowTheme {
+    param($Win, [string]$Name = $script:UiThemeName)
+    if (-not $Win) { return }
+    $palette = Get-UiThemePalette $Name
+    foreach ($key in @($palette.Keys)) {
+        try { $Win.Resources[[string]$key] = ConvertTo-Brush ([string]$palette[$key]) } catch { }
+    }
+}
+
+function Sync-LogTheme {
+    param($Box)
+    if (-not $Box -or -not $Box.Document) { return }
+    try {
+        foreach ($block in @($Box.Document.Blocks)) {
+            $par = $block -as [Windows.Documents.Paragraph]
+            if (-not $par) { continue }
+            foreach ($inline in @($par.Inlines)) {
+                $run = $inline -as [Windows.Documents.Run]
+                if (-not $run) { continue }
+                $original = [string]$run.Tag
+                if ([string]::IsNullOrWhiteSpace($original)) {
+                    $brush = $run.Foreground -as [Windows.Media.SolidColorBrush]
+                    if (-not $brush) { continue }
+                    $original = '#{0:X2}{1:X2}{2:X2}' -f $brush.Color.R, $brush.Color.G, $brush.Color.B
+                    $run.Tag = $original
+                }
+                $run.Foreground = ConvertTo-Brush (Get-ThemedAccentColor $original)
+            }
+        }
+    } catch { }
+}
+
+function Sync-HealthDots {
+    foreach ($panel in @($script:PnlDiscord, $script:PnlYoutube, $script:PnlCustom)) {
+        if (-not $panel) { continue }
+        foreach ($row in @($panel.Children)) {
+            $dock = $row -as [Windows.Controls.DockPanel]
+            if (-not $dock) { continue }
+            foreach ($child in @($dock.Children)) {
+                $dot = $child -as [Windows.Shapes.Ellipse]
+                if (-not $dot -or -not $dot.Tag) { continue }
+                $dot.Fill = ConvertTo-Brush (Get-ThemedAccentColor ([string]$dot.Tag))
+            }
+        }
+    }
+}
+
+function Update-ThemeButtons {
+    $lightChecked = ($script:UiThemeName -ne 'dark')
+    foreach ($pair in @(
+        @($script:BtnThemeLight, $script:BtnThemeDark),
+        @($script:BtnSettingsThemeLight, $script:BtnSettingsThemeDark)
+    )) {
+        $light = $pair[0]
+        $dark = $pair[1]
+        if ($light) { $light.IsChecked = $lightChecked }
+        if ($dark) { $dark.IsChecked = -not $lightChecked }
+    }
+}
+
+function Set-UiTheme {
+    param([string]$Name, [bool]$Persist = $true, [bool]$Refresh = $true)
+    if (-not $script:UiThemes.ContainsKey($Name)) { $Name = 'light' }
+    Add-Log "Тема: $Name (было $($script:UiThemeName))" '#8B9BB4'
+    $script:UiThemeName = $Name
+    foreach ($win in @($script:MainWindow, $script:SettingsWindow, $script:SiteTestWindow)) {
+        Set-WindowTheme $win $Name
+    }
+    try {
+        [ZapretUiHost]::SetDialogTheme(
+            (Get-UiColor 'CardBg'), (Get-UiColor 'Border'), (Get-UiColor 'Fg'), (Get-UiColor 'MutedFg'),
+            (Get-UiColor 'Accent'), (Get-UiColor 'AccentFg'), (Get-UiColor 'Sidebar'),
+            (Get-UiColor 'DangerBg'), (Get-UiColor 'DangerFg'), (Get-UiColor 'DangerBorder'),
+            (Get-UiColor 'Warn'), (Get-UiColor 'Success'), (Get-UiColor 'Danger')) | Out-Null
+    } catch { }
+    try { Update-ThemeButtons } catch { }
+    try { Sync-LogTheme $script:LogBox } catch { }
+    try { Sync-LogTheme $script:SiteTestLog } catch { }
+    try { Sync-HealthDots } catch { }
+    if ($Refresh) { try { Refresh-Status } catch { } }
+    if ($Persist -and $script:SettingsBag) {
+        $script:SettingsBag['Theme'] = [string]$Name
+        try { Save-SettingsSafe } catch { }
+    }
+}
+
+function ConvertTo-FriendlyError {
+    param([string]$Message)
+    if ([string]::IsNullOrWhiteSpace($Message)) { return 'Неизвестная ошибка. Подробности — в журнале.' }
+    $m = $Message.Trim()
+
+    if ($m -match 'не распознано как имя командлета|is not recognized as the name of a cmdlet') {
+        return 'Внутренняя ошибка программы: не найдена нужная функция. Закройте и запустите программу заново.'
+    }
+    if ($m -match 'Access is denied|Отказано в доступе|доступ запрещ|UnauthorizedAccess') {
+        return 'Нет прав администратора. Закройте программу и запустите её от имени администратора.'
+    }
+    if ($m -match 'Cannot create a file when that file already exists|уже существует') {
+        return 'Служба zapret уже установлена. Остановите её и повторите попытку.'
+    }
+    if ($m -match 'WinDivert') {
+        return 'Драйвер WinDivert не загрузился. Перезагрузите Windows и запустите программу снова.'
+    }
+    if ($m -match 'dependency service|группа зависимостей|service did not respond|служба не ответила') {
+        return 'Движок winws не запустился как служба. Проверьте стратегию и папку zapret.'
+    }
+    if ($m -match 'The system cannot find the file specified|Не удается найти указанный файл|не найден|not found') {
+        return 'Нужный файл не найден. Проверьте, что папка zapret подключена в настройках и сборка скачана полностью.'
+    }
+    if ($m -match 'remote name could not be resolved|Unable to connect|не удалось установить соединение|The operation has timed out|истекло время') {
+        return 'Нет связи с интернетом или GitHub. Проверьте подключение и повторите попытку.'
+    }
+    if ($m -match 'Описание:|Использование:|DESCRIPTION:') {
+        return 'Служба zapret не создалась: система не приняла параметры запуска. Проверьте папку zapret.'
+    }
+    if ($m -match 'System\.|SystemException|at line:|InvocationInfo|ErrorRecord') {
+        return 'Программа столкнулась с системной ошибкой. Подробности записаны в журнал.'
+    }
+    return $m
+}
+
 function Show-ZapretDialog {
     param(
         [string]$Message,
-        [string]$Title = 'ZAPRET GUI',
+        [string]$Title = 'ПРОРЫВ',
         [string]$Buttons = 'OK'
     )
-    return [string][ZapretUiHost]::Ask($Title, $Message, $Buttons)
+    return [string][ZapretUiHost]::Ask($Title, (ConvertTo-FriendlyError $Message), $Buttons)
 }
 
 function Get-GuiVersion {
@@ -864,11 +1108,8 @@ function Format-GuiReleaseDate {
     }
 }
 $script:GuiReleaseDate = Get-GuiReleaseDate
-$script:EmbeddedSettingsGearPngBase64 = [string]::Empty
 $script:EmbeddedUiIconBrand = ''
-$script:EmbeddedUiIconGear = ''
-$script:EmbeddedUiIconInfo = ''
-$script:EmbeddedUiIconPuzzle = ''
+$script:EmbeddedUiIconSignal = ''
 $script:EmbeddedUiIconDiscord = ''
 $script:EmbeddedUiIconYoutube = ''
 $script:EmbeddedTrayGearIco = ''
@@ -1222,7 +1463,7 @@ function Register-GuiScheduledTask {
     $service.Connect()
     $folder = $service.GetFolder('\')
     $task = $service.NewTask(0)
-    $task.RegistrationInfo.Description = 'Автозапуск ZAPRET GUI при входе в Windows'
+    $task.RegistrationInfo.Description = 'Автозапуск ПРОРЫВ при входе в Windows'
     $task.Principal.UserId = $userId
     $task.Principal.LogonType = 3
     $task.Principal.RunLevel = 1
@@ -1297,7 +1538,8 @@ function Flush-LogQueue {
     while ($script:LogQueue.TryDequeue([ref]$item)) {
         $run = [Windows.Documents.Run]::new()
         $run.Text = '{0}  {1}' -f $item.Time.ToString('HH:mm:ss'), $item.Message
-        $run.Foreground = ConvertTo-Brush $item.Color
+        $run.Tag = [string]$item.Color
+        $run.Foreground = ConvertTo-Brush (Get-ThemedAccentColor ([string]$item.Color))
         $p = [Windows.Documents.Paragraph]::new()
         $p.Margin = [Windows.Thickness]::new(0)
         $p.Inlines.Add($run)
@@ -1346,7 +1588,7 @@ function Get-BugReportBody {
     Flush-LogQueue
     $nl = [Environment]::NewLine
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add('ZAPRET GUI — отчёт об ошибке')
+    $lines.Add('ПРОРЫВ — отчёт об ошибке')
     $lines.Add(('Время: {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')))
     $lines.Add(('GUI: {0}' -f [string]$script:GuiVersion))
     $lines.Add(('Дата выпуска GUI: {0}' -f [string]$script:GuiReleaseDate))
@@ -1400,7 +1642,7 @@ function Copy-TextToClipboard {
 function Open-BugReportGithub {
     param([string]$ReportPath, [string]$ReportText)
     $copied = Copy-TextToClipboard -Text $ReportText
-    $title = 'ZAPRET GUI {0} — ошибка' -f [string]$script:GuiVersion
+    $title = 'ПРОРЫВ {0} — ошибка' -f [string]$script:GuiVersion
     $bodyLines = New-Object System.Collections.Generic.List[string]
     $bodyLines.Add('## Что случилось')
     $bodyLines.Add('')
@@ -1542,7 +1784,7 @@ function Show-WindowsNotify {
 function Initialize-TrayIcon {
     if ($script:TrayIcon) { return }
     $ni = [System.Windows.Forms.NotifyIcon]::new()
-    $ni.Text = 'ZAPRET GUI'
+    $ni.Text = 'ПРОРЫВ'
     $ni.Visible = $true
     try {
         if ($script:OwnPath -and (Test-Path -LiteralPath $script:OwnPath)) {
@@ -1566,12 +1808,12 @@ function Hide-MainToTray {
     if ($script:SettingsWindow) { $hiddenSettings = [ZapretUiHost]::HideSettings() }
     try { $hiddenSite = [ZapretUiHost]::HideSiteTest() } catch { }
     $hidden = [ZapretUiHost]::HideMain()
-    Show-WindowsNotify 'ZAPRET GUI' 'Программа свёрнута в трей. Обход продолжает работать.'
+    Show-WindowsNotify 'ПРОРЫВ' 'Программа свёрнута в трей. Обход продолжает работать.'
 }
 
 function Exit-ZapretGui {
     if ($script:TestBusy -or $script:SiteTestBusy) {
-        $answer = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'YesNo' -Message "Сейчас выполняется тест стратегий.`nЗавершить тест и закрыть программу?"
+        $answer = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'YesNo' -Message "Сейчас выполняется тест стратегий.`nЗавершить тест и закрыть программу?"
         if ($answer -ne 'Yes') { return }
         if ($script:TestSync) { $script:TestSync.Cancel = $true }
         if ($script:SiteTestSync) { $script:SiteTestSync.Cancel = $true }
@@ -1637,10 +1879,10 @@ function Offer-FullStrategyTest {
         $names = @($script:CmbStrategy.Items | ForEach-Object { [string]$_ })
     }
     if ($names.Count -eq 0) {
-        $offer = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message "$Reason`nВ новой сборке нет стратегий для теста."
+        $offer = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message "$Reason`nВ новой сборке нет стратегий для теста."
         return
     }
-    $answer = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'YesNo' -Message "$Reason`n`nЗапустить полный тест всех стратегий и поставить лучшую службой?"
+    $answer = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'YesNo' -Message "$Reason`n`nЗапустить полный тест всех стратегий и поставить лучшую службой?"
     if ($answer -eq 'Yes') {
         Start-StrategyTestsSafe $names -AutoInstallBest
     }
@@ -1653,7 +1895,7 @@ function Complete-ZapretUpdate {
     Copy-ZapretUserLists -FromRoot $oldRoot -ToRoot $NewPath
     Set-ZapretRoot $NewPath
     Hide-BusyOverlay
-    Show-WindowsNotify 'ZAPRET GUI' "Zapret обновлён до $($script:Version)."
+    Show-WindowsNotify 'ПРОРЫВ' "Zapret обновлён до $($script:Version)."
     if ([string]::IsNullOrWhiteSpace($StrategyName)) {
         Exit-GuiOperation
         $script:SetupHandoff = $true
@@ -1851,7 +2093,7 @@ function Complete-GuiUpdateCheck {
         return
     }
     $shown = [ZapretUiHost]::ShowMain()
-    $answer = Show-ZapretDialog -Title 'Обновление ZAPRET GUI' -Buttons 'UpdateSkip' -Message "Доступна новая версия оболочки $remote (у вас $local).`n`nОбновить — скачать и заменить программу. Старая закроется, новая откроется сама.`nПропустить — не напоминать, пока не выйдет версия новее $remote."
+    $answer = Show-ZapretDialog -Title 'Обновление ПРОРЫВ' -Buttons 'UpdateSkip' -Message "Доступна новая версия оболочки $remote (у вас $local).`n`nОбновить — скачать и заменить программу. Старая закроется, новая откроется сама.`nПропустить — не напоминать, пока не выйдет версия новее $remote."
     if ($answer -ne 'Update') {
         Save-SkippedGuiUpdate $remote
         return
@@ -1893,8 +2135,8 @@ function Start-GuiSelfUpdate {
     if ($script:GuiUpdateSync -and -not $script:GuiUpdateSync.Done) { return }
     if ($script:GuiOperationLock) { return }
     $script:GuiOperationLock = $true
-    Show-BusyOverlay 'Обновление ZAPRET GUI' "Скачиваю $Version..." 0
-    Add-Log "Скачиваю ZAPRET GUI $Version" '#5865F2'
+    Show-BusyOverlay 'Обновление ПРОРЫВ' "Скачиваю $Version..." 0
+    Add-Log "Скачиваю ПРОРЫВ $Version" '#5865F2'
     $sync = [hashtable]::Synchronized(@{
         Done = $false; Error = ''; Path = ''; Percent = 0; Status = 'Подключение к GitHub...'; Version = $Version
     })
@@ -1924,7 +2166,7 @@ function Start-GuiSelfUpdate {
                     $wc.Dispose()
                 } catch { }
             }
-            $Sync.Status = "Скачиваю ZAPRET GUI $Version"
+            $Sync.Status = "Скачиваю ПРОРЫВ $Version"
             $tmpDir = Join-Path $env:TEMP ('zapret-gui-self-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
             New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
             $tmpPath = Join-Path $tmpDir 'ZapretGUI.exe'
@@ -1994,7 +2236,7 @@ function Complete-GuiSelfUpdate {
         Hide-BusyOverlay
         Exit-GuiOperation
         Add-Log "Обновление GUI не удалось: $($sync.Error)" '#F23F42'
-        $failDlg = Show-ZapretDialog -Title 'Обновление ZAPRET GUI' -Buttons 'OK' -Message "Не удалось скачать обновление:`n$($sync.Error)"
+        $failDlg = Show-ZapretDialog -Title 'Обновление ПРОРЫВ' -Buttons 'OK' -Message "Не удалось скачать обновление:`n$($sync.Error)"
         return
     }
     $src = [string]$sync.Path
@@ -2009,7 +2251,7 @@ function Complete-GuiSelfUpdate {
         Hide-BusyOverlay
         Exit-GuiOperation
         Add-Log 'В релизе нет проверенной строки SHA-256 для ZapretGUI.exe.' '#F23F42'
-        $hashDlg = Show-ZapretDialog -Title 'Обновление ZAPRET GUI' -Buttons 'OK' -Message 'В релизе нет проверенной строки SHA-256 для ZapretGUI.exe. Обновление остановлено.'
+        $hashDlg = Show-ZapretDialog -Title 'Обновление ПРОРЫВ' -Buttons 'OK' -Message 'В релизе нет проверенной строки SHA-256 для ZapretGUI.exe. Обновление остановлено.'
         return
     }
     $actualHash = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -2017,7 +2259,7 @@ function Complete-GuiSelfUpdate {
         Hide-BusyOverlay
         Exit-GuiOperation
         Add-Log 'SHA-256 скачанного файла не совпал с SHA256SUMS.txt.' '#F23F42'
-        $hashDlg = Show-ZapretDialog -Title 'Обновление ZAPRET GUI' -Buttons 'OK' -Message 'SHA-256 скачанного файла не совпал с SHA256SUMS.txt.'
+        $hashDlg = Show-ZapretDialog -Title 'Обновление ПРОРЫВ' -Buttons 'OK' -Message 'SHA-256 скачанного файла не совпал с SHA256SUMS.txt.'
         return
     }
     try {
@@ -2026,7 +2268,7 @@ function Complete-GuiSelfUpdate {
         Hide-BusyOverlay
         Exit-GuiOperation
         Add-Log "Не удалось установить обновление: $($_.Exception.Message)" '#F23F42'
-        $failDlg = Show-ZapretDialog -Title 'Обновление ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $failDlg = Show-ZapretDialog -Title 'Обновление ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 }
 
@@ -2113,7 +2355,7 @@ exit 0
 '@
     $enc = [Text.UTF8Encoding]::new($true)
     [IO.File]::WriteAllText($updaterPath, $updater, $enc)
-    Show-BusyOverlay 'Обновление ZAPRET GUI' 'Перезапуск программы...' 100
+    Show-BusyOverlay 'Обновление ПРОРЫВ' 'Перезапуск программы...' 100
     $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $startInfo = [Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $psExe
@@ -2163,7 +2405,7 @@ function Complete-GithubCheck {
         if ($script:LblUpdate) { $script:LblUpdate.Text = "На GitHub новая версия $remote (у вас $local). Программа скачает её автоматически." }
         Add-Log "Доступно обновление zapret $remote (сейчас $local)" '#E8C36A'
         if ($script:NotifiedZapretVersion -ne $remote) {
-            Show-WindowsNotify 'ZAPRET GUI' "Доступна новая версия zapret $remote. Начинаю загрузку."
+            Show-WindowsNotify 'ПРОРЫВ' "Доступна новая версия zapret $remote. Начинаю загрузку."
             $script:NotifiedZapretVersion = $remote
             Save-SettingsSafe
         }
@@ -2505,7 +2747,7 @@ function Update-BusyOverlayFromState {
     if ($script:GuiUpdateSync -and -not $script:GuiUpdateSync.Done) {
         $st = [string]$script:GuiUpdateSync.Status
         $pct = [int]$script:GuiUpdateSync.Percent
-        Show-BusyOverlay 'Обновление ZAPRET GUI' $st $(if ($pct -gt 0) { $pct } else { -1 })
+        Show-BusyOverlay 'Обновление ПРОРЫВ' $st $(if ($pct -gt 0) { $pct } else { -1 })
         return
     }
     if ($script:SetupSync -and -not $script:SetupSync.Done) {
@@ -2770,6 +3012,44 @@ function Invoke-ScExe {
     return $output.Trim()
 }
 
+function ConvertTo-AbsoluteServiceArgs {
+    param([string]$Arguments, [string]$Root)
+    if ([string]::IsNullOrWhiteSpace($Arguments)) { return $Arguments }
+    if ([string]::IsNullOrWhiteSpace($Root)) { return $Arguments }
+    $rootPath = $Root.TrimEnd('\')
+    $pattern = '(?<=["=])(?:\.\.?\\)+'
+    $evaluator = [System.Text.RegularExpressions.MatchEvaluator] {
+        param($Match)
+        return $rootPath + '\'
+    }
+    return [System.Text.RegularExpressions.Regex]::Replace($Arguments, $pattern, $evaluator)
+}
+
+function New-ZapretServiceEntry {
+    param([string]$ImagePath)
+    if ([string]::IsNullOrWhiteSpace($ImagePath)) {
+        throw 'Пустой путь к движку winws — службу создать нельзя. Проверьте папку zapret.'
+    }
+    $existing = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue
+    if ($existing) {
+        try { Stop-Service -Name 'zapret' -Force -ErrorAction SilentlyContinue } catch { }
+        $null = Invoke-ScExe @('delete', 'zapret')
+        Start-Sleep -Milliseconds 500
+    }
+    $detail = ''
+    try {
+        New-Service -Name 'zapret' -BinaryPathName $ImagePath -DisplayName 'zapret' -StartupType Automatic -ErrorAction Stop | Out-Null
+    } catch {
+        $detail = $_.Exception.Message
+    }
+    $svc = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue
+    if (-not $svc) {
+        throw ("Не удалось создать службу zapret. {0}" -f $(if ($detail) { ConvertTo-FriendlyError $detail } else { 'Система отклонила создание службы.' }))
+    }
+    $null = Invoke-ScExe @('description', 'zapret', 'Zapret DPI bypass software')
+    return $true
+}
+
 function Restore-ZapretServiceImage {
     param([string]$ImagePath, [string]$StrategyValue)
     if ([string]::IsNullOrWhiteSpace($ImagePath)) { return $false }
@@ -2777,14 +3057,12 @@ function Restore-ZapretServiceImage {
     if ($current -and [string]::Equals($current.Trim(), $ImagePath.Trim(), [StringComparison]::OrdinalIgnoreCase)) {
         return $true
     }
-    $existing = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue
-    if ($existing) {
-        try { Stop-Service -Name 'zapret' -Force -ErrorAction SilentlyContinue } catch { }
-        $deleted = Invoke-ScExe @('delete', 'zapret')
+    try {
+        $null = New-ZapretServiceEntry -ImagePath $ImagePath
+    } catch {
+        Add-Log $_.Exception.Message '#FF8A8A'
+        return $false
     }
-    $created = Invoke-ScExe @('create', 'zapret', 'binPath=', $ImagePath, 'DisplayName=', 'zapret', 'start=', 'auto')
-    Add-Log $created '#8B9BB4'
-    $described = Invoke-ScExe @('description', 'zapret', 'Zapret DPI bypass software')
     if ($StrategyValue) {
         $regPath = 'HKLM:\System\CurrentControlSet\Services\zapret'
         if (Test-Path -LiteralPath $regPath) {
@@ -2871,9 +3149,41 @@ function Start-StrategyFile {
     Add-Log "Запуск $Name" '#3DDC97'
 }
 
+function Test-ZapretServiceNeedsRepair {
+    $img = [string](Get-ZapretServiceImagePath)
+    if ([string]::IsNullOrWhiteSpace($img)) { return $false }
+    return [bool]($img -match '(?<=["=])\.\.?\\')
+}
+
+function Invoke-ZapretSetup {
+    $answer = Show-ZapretDialog -Title 'Установка zapret' -Buttons 'YesNoCancel' -Message "Рядом с программой нет папки zapret — обход работать не будет.`n`nДа — скачать официальную сборку Flowseal с GitHub и подключить её.`nНет — указать папку с zapret вручную.`nОтмена — ничего не делать."
+    if ($answer -eq 'Yes') {
+        Add-Log 'Загрузка zapret с GitHub.' '#0878F9'
+        Start-ZapretAutoSetup
+    } elseif ($answer -eq 'No') {
+        Invoke-Browse
+    } else {
+        Add-Log 'Установка zapret отменена.' '#E8C36A'
+    }
+}
+
 function Start-ZapretFromMain {
     $state = Get-ZapretState
+    $enginePath = $null
+    if ($script:Root) { try { $enginePath = Get-ZapretEnginePath $script:Root } catch { } }
+    if (-not $script:Root -or -not $enginePath) {
+        Add-Log 'Движок zapret не найден рядом с программой.' '#E8C36A'
+        Invoke-ZapretSetup
+        return
+    }
     if ($state.ServiceInstalled) {
+        if (Test-ZapretServiceNeedsRepair) {
+            Add-Log 'Служба zapret настроена с относительными путями — пересоздаю.' '#E8C36A'
+            $name = if ($script:CmbStrategy) { [string]$script:CmbStrategy.SelectedItem } else { '' }
+            if (-not $name) { throw 'Стратегия не выбрана. Откройте «Настройки» и выберите стратегию обхода.' }
+            Start-ZapretServiceInstall -StrategyName $name
+            return
+        }
         Invoke-LoadUserLists
         if ($state.ServiceRunning) {
             Stop-Service -Name 'zapret' -Force -ErrorAction Stop
@@ -2887,7 +3197,7 @@ function Start-ZapretFromMain {
     }
     $name = if ($script:CmbStrategy) { [string]$script:CmbStrategy.SelectedItem } else { '' }
     if (-not $name) {
-        throw 'Выберите стратегию в настройках.'
+        throw 'Стратегия не выбрана. Откройте «Настройки» и выберите стратегию обхода.'
     }
     Add-Log "Служба не установлена — устанавливаю выбранную стратегию: $name" '#6EC6FF'
     Start-ZapretServiceInstall -StrategyName $name
@@ -3039,32 +3349,17 @@ function Refresh-CustomHealthListBox {
 }
 
 function Update-CustomHealthColumn {
-    $n = 0
-    if ($script:CustomHealthHosts) { $n = [int]$script:CustomHealthHosts.Count }
-    $show = $n -gt 0
+    $show = $script:CustomHealthHosts -and $script:CustomHealthHosts.Count -gt 0
     if ($script:CardCustom) {
         $script:CardCustom.Visibility = if ($show) {
             [Windows.Visibility]::Visible
         } else {
             [Windows.Visibility]::Collapsed
         }
-        $parent = $script:CardCustom.Parent
-        if ($parent -is [Windows.Controls.Grid] -and $parent.ColumnDefinitions.Count -ge 5) {
-            $parent.ColumnDefinitions[3].Width = if ($show) {
-                [Windows.GridLength]::new(12)
-            } else {
-                [Windows.GridLength]::new(0)
-            }
-            $parent.ColumnDefinitions[4].Width = if ($show) {
-                [Windows.GridLength]::new(1, [Windows.GridUnitType]::Star)
-            } else {
-                [Windows.GridLength]::new(0)
-            }
-        }
     }
     if ($script:ColHealthCustomGap) {
         $script:ColHealthCustomGap.Width = if ($show) {
-            [Windows.GridLength]::new(12)
+            [Windows.GridLength]::new(8)
         } else {
             [Windows.GridLength]::new(0)
         }
@@ -3188,39 +3483,38 @@ function Get-TargetLabel {
 
 function New-HealthRow {
     param($Item)
-    $row = [Windows.Controls.StackPanel]::new()
-    $row.Orientation = [Windows.Controls.Orientation]::Horizontal
-    $row.Margin = [Windows.Thickness]::new(0, 0, 0, 6)
+    $row = [Windows.Controls.DockPanel]::new()
+    $row.Margin = [Windows.Thickness]::new(0, 0, 0, 3)
+    $row.MinHeight = 20
 
     $dot = [Windows.Shapes.Ellipse]::new()
-    $dot.Width = 10
-    $dot.Height = 10
-    $dot.Margin = [Windows.Thickness]::new(0, 4, 10, 0)
-    $dot.Fill = ConvertTo-Brush $Item.Color
-    $dot.VerticalAlignment = [Windows.VerticalAlignment]::Top
+    $dot.Width = 7
+    $dot.Height = 7
+    $dot.Margin = [Windows.Thickness]::new(0, 0, 8, 0)
+    $dot.Tag = [string]$Item.Color
+    $dot.Fill = ConvertTo-Brush (Get-ThemedAccentColor ([string]$Item.Color))
+    $dot.VerticalAlignment = [Windows.VerticalAlignment]::Center
 
-    $col = [Windows.Controls.StackPanel]::new()
-    $t1 = [Windows.Controls.TextBlock]::new()
-    $t1.Text = [string]$Item.Label
-    $t1.FontWeight = [Windows.FontWeights]::SemiBold
-    $t1.Foreground = ConvertTo-Brush '#F2F3F5'
-    $t2 = [Windows.Controls.TextBlock]::new()
-    $t2.Text = [string]$Item.Host
-    $t2.FontSize = 11
-    $t2.Foreground = ConvertTo-Brush '#949BA4'
-    $col.Children.Insert($col.Children.Count, $t1)
-    $col.Children.Insert($col.Children.Count, $t2)
+    $label = [Windows.Controls.TextBlock]::new()
+    $label.Text = [string]$Item.Label
+    $label.ToolTip = [string]$Item.Host
+    $label.TextTrimming = [Windows.TextTrimming]::CharacterEllipsis
+    $label.VerticalAlignment = [Windows.VerticalAlignment]::Center
+    $label.FontSize = 13
+    $label.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Fg')
 
     $st = [Windows.Controls.TextBlock]::new()
     $st.Text = [string]$Item.Status
-    $st.Foreground = ConvertTo-Brush $Item.Color
+    $st.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'MutedFg')
     $st.FontSize = 12
-    $st.Margin = [Windows.Thickness]::new(12, 4, 0, 0)
+    $st.Margin = [Windows.Thickness]::new(8, 0, 0, 0)
+    $st.TextTrimming = [Windows.TextTrimming]::CharacterEllipsis
     $st.VerticalAlignment = [Windows.VerticalAlignment]::Center
 
-    $row.Children.Insert($row.Children.Count, $dot)
-    $row.Children.Insert($row.Children.Count, $col)
-    $row.Children.Insert($row.Children.Count, $st)
+    [Windows.Controls.DockPanel]::SetDock($st, [Windows.Controls.Dock]::Right)
+    [void]$row.Children.Add($st)
+    [void]$row.Children.Add($dot)
+    [void]$row.Children.Add($label)
     return $row
 }
 
@@ -3413,6 +3707,8 @@ function Start-ZapretServiceInstall {
     $script:InstallSnapshot = $Snapshot
     $installOwnsLock = -not $Nested
     try {
+    if ([string]::IsNullOrWhiteSpace($script:Root)) { throw 'Папка zapret не подключена. Откройте «Настройки» и укажите её.' }
+    if (-not (Test-Path -LiteralPath $script:Root)) { throw "Папка zapret не найдена:`n$($script:Root)" }
     $bat = Join-Path $script:Root $StrategyName
     if (-not (Test-Path -LiteralPath $bat)) { throw "Стратегия не найдена: $StrategyName" }
     if (-not (Get-ZapretEnginePath $script:Root)) { throw 'В этой сборке zapret не найден winws.exe или winws2.exe.' }
@@ -3429,7 +3725,7 @@ function Start-ZapretServiceInstall {
     $root = [string]$script:Root
     $queue = $script:LogQueue
     $serviceBat = Join-Path $root 'service.bat'
-    $script:InstallRs = New-ZapretRunspace -Functions 'Get-OwnedZapretProcess', 'Stop-OwnedWinws', 'Wait-OwnedWinws', 'Test-ZapretEnginePathOwner', 'Test-BypassLooksWorking'
+    $script:InstallRs = New-ZapretRunspace -Functions 'Get-OwnedZapretProcess', 'Stop-OwnedWinws', 'Wait-OwnedWinws', 'Test-ZapretEnginePathOwner', 'Test-BypassLooksWorking', 'New-ZapretServiceEntry', 'Invoke-ScExe', 'ConvertTo-FriendlyError', 'ConvertTo-AbsoluteServiceArgs'
     $ps = [powershell]::Create()
     $ps.Runspace = $script:InstallRs
     $installPipeline = $ps.AddScript({
@@ -3481,17 +3777,18 @@ function Start-ZapretServiceInstall {
             if (-not (Test-ZapretEnginePathOwner -Path $exePath -Root $Root)) {
                 throw 'Командная строка winws не принадлежит подключённой папке.'
             }
+            if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+                throw "Движок winws не найден: $exePath. Перекачайте zapret."
+            }
             Stop-OwnedWinws -Root $Root
             if ($Sync.Cancel) { throw 'Установка службы отменена.' }
             try { Stop-Service -Name 'zapret' -Force -ErrorAction SilentlyContinue } catch { }
-            & "$env:SystemRoot\System32\sc.exe" delete zapret | Out-Null
+            $winArgs = ConvertTo-AbsoluteServiceArgs -Arguments $winArgs -Root $Root
             $image = ('"{0}" {1}' -f $exePath, $winArgs).Trim()
-            $createOut = & "$env:SystemRoot\System32\sc.exe" create zapret binPath= $image DisplayName= zapret start= auto 2>&1 | Out-String
-            $createExitCode = $LASTEXITCODE
-            QLog $createOut.Trim() '#8B9BB4'
-            if ($createExitCode -ne 0) { throw "Не удалось создать службу zapret: $($createOut.Trim())" }
+            if ([string]::IsNullOrWhiteSpace($winArgs)) { $image = ('"{0}"' -f $exePath) }
+            $null = New-ZapretServiceEntry -ImagePath $image
+            QLog 'Служба zapret создана' '#3DDC97'
             $Sync.ServiceCreated = $true
-            & "$env:SystemRoot\System32\sc.exe" description zapret "Zapret DPI bypass software" | Out-Null
             $valueName = [IO.Path]::GetFileNameWithoutExtension($StrategyName)
             $regPath = 'HKLM:\System\CurrentControlSet\Services\zapret'
             if (Test-Path -LiteralPath $regPath) {
@@ -3499,6 +3796,9 @@ function Start-ZapretServiceInstall {
             }
             $startOut = & "$env:SystemRoot\System32\sc.exe" start zapret 2>&1 | Out-String
             QLog $startOut.Trim() '#8B9BB4'
+            if ($startOut -match 'StartService:[^\r\n]*(Ошибка|error|FAILED)') {
+                throw ("Служба zapret создана, но не запустилась. {0}" -f (ConvertTo-FriendlyError $startOut.Trim()))
+            }
             $deadline = (Get-Date).AddSeconds(8)
             $running = $false
             while ((Get-Date) -lt $deadline) {
@@ -3506,7 +3806,12 @@ function Start-ZapretServiceInstall {
                 if ($svc2 -and $svc2.Status -eq 'Running') { $running = $true; break }
                 Start-Sleep -Milliseconds 300
             }
-            if (-not $running) { throw 'Служба создана, но не запустилась. Откройте service.bat → Check Status.' }
+            if (-not $running) { throw 'Служба создана, но не запустилась: движок winws не стартовал. Проверьте стратегию.' }
+            Start-Sleep -Milliseconds 1200
+            $svcAlive = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue
+            if (-not $svcAlive -or $svcAlive.Status -ne 'Running') {
+                throw 'Служба запустилась и сразу остановилась: движок winws завершился. Выберите другую стратегию.'
+            }
             if ($VerifyConnectivity) {
                 $Sync.ConnectivityFailed = -not (Test-BypassLooksWorking)
             }
@@ -3564,7 +3869,7 @@ function Complete-ZapretServiceInstall {
         } catch {
             Add-Log $_.Exception.Message '#FF8A8A'
         }
-        $errDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message ([string]$sync.Error)
+        $errDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message ([string]$sync.Error)
         Finish-GuiOperation
         return
     }
@@ -3870,7 +4175,8 @@ function Flush-SiteTestLogQueue {
     while ($script:SiteTestLogQueue.TryDequeue([ref]$item)) {
         $run = [Windows.Documents.Run]::new()
         $run.Text = '{0}  {1}' -f $item.Time.ToString('HH:mm:ss'), $item.Message
-        $run.Foreground = ConvertTo-Brush $item.Color
+        $run.Tag = [string]$item.Color
+        $run.Foreground = ConvertTo-Brush (Get-ThemedAccentColor ([string]$item.Color))
         $p = [Windows.Documents.Paragraph]::new()
         $p.Margin = [Windows.Thickness]::new(0)
         $p.Inlines.Add($run)
@@ -4294,8 +4600,9 @@ function Refresh-ListCombo {
         $item = [Windows.Controls.ComboBoxItem]::new()
         $item.Content = $info.Display
         $item.Tag = $info
-        $item.Foreground = ConvertTo-Brush '#F2F3F5'
-        $item.Background = ConvertTo-Brush '#1E1F22'
+        $item.Foreground = $null
+        $item.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, 'Fg')
+        $item.SetResourceReference([Windows.Controls.Control]::BackgroundProperty, 'CardBg')
         $script:CmbList.Items.Add($item) | Out-Null
         if ($prev -and [string]::Equals($prev, $info.Path, 'OrdinalIgnoreCase')) {
             $script:CmbList.SelectedItem = $item
@@ -4331,7 +4638,7 @@ function Refresh-SiteList {
     if ($items.Count -eq 0) {
         $emptyItem = [Windows.Controls.ListBoxItem]::new()
         $emptyItem.Content = 'Добавленных записей пока нет'
-        $emptyItem.Foreground = ConvertTo-Brush '#949BA4'
+        $emptyItem.SetResourceReference([Windows.Controls.Control]::ForegroundProperty, 'MutedFg')
         $emptyItem.IsEnabled = $false
         $script:LstSites.Items.Add($emptyItem) | Out-Null
     }
@@ -4362,11 +4669,17 @@ function Refresh-SiteList {
 function Refresh-Status {
     if (-not $script:LblStatus) { return }
     $state = Get-ZapretState
+    $enginePath = $null
+    if ($script:Root) { try { $enginePath = Get-ZapretEnginePath $script:Root } catch { } }
+    $script:HasEngine = [bool]$enginePath
+    if ($script:BtnRefreshHealth) { $script:BtnRefreshHealth.IsEnabled = [bool]$enginePath }
     if ($script:BtnStart) {
-        if ($state.ServiceInstalled) {
-            $script:BtnStart.Content = if ($state.ServiceRunning) { 'Перезапустить службу' } else { 'Запустить службу' }
+        if (-not $script:Root -or -not $enginePath) {
+            $script:BtnStart.Content = 'Установить zapret'
+        } elseif ($state.ServiceInstalled -and -not (Test-ZapretServiceNeedsRepair)) {
+            $script:BtnStart.Content = if ($state.ServiceRunning) { 'Перезапустить' } else { 'Запустить' }
         } else {
-            $script:BtnStart.Content = 'Установить и запустить'
+            $script:BtnStart.Content = 'Установить и настроить'
         }
     }
     if ($script:LblGuiVersion) {
@@ -4382,7 +4695,7 @@ function Refresh-Status {
         }
     }
     if ($state.Running) {
-        $script:DotStatus.Fill = ConvertTo-Brush '#23A559'
+        $script:DotStatus.Fill = ConvertTo-ThemeBrush 'Success'
         $label = switch ($state.Mode) {
             'служба' { 'Запущен · служба' }
             'winws' { 'Запущен · winws' }
@@ -4391,19 +4704,19 @@ function Refresh-Status {
         }
         if ($state.Strategy -and $state.ServiceRunning) { $label = "$label · $($state.Strategy)" }
         $script:LblStatus.Text = $label
-        $script:LblStatus.Foreground = ConvertTo-Brush '#F2F3F5'
-    } elseif (-not $script:Root) {
-        $script:DotStatus.Fill = ConvertTo-Brush '#80848E'
-        $script:LblStatus.Text = 'zapret не найден'
-        $script:LblStatus.Foreground = ConvertTo-Brush '#B5BAC1'
+        $script:LblStatus.Foreground = ConvertTo-ThemeBrush 'Fg'
+    } elseif (-not $enginePath) {
+        $script:DotStatus.Fill = ConvertTo-ThemeBrush 'MutedFg'
+        $script:LblStatus.Text = if ($script:Root) { 'zapret не найден в выбранной папке' } else { 'zapret не установлен' }
+        $script:LblStatus.Foreground = ConvertTo-ThemeBrush 'MutedFg'
     } elseif ($state.OtherWinws) {
-        $script:DotStatus.Fill = ConvertTo-Brush '#E8C36A'
+        $script:DotStatus.Fill = ConvertTo-ThemeBrush 'Warn'
         $script:LblStatus.Text = 'Не запущен · рядом другой winws'
-        $script:LblStatus.Foreground = ConvertTo-Brush '#F2F3F5'
+        $script:LblStatus.Foreground = ConvertTo-ThemeBrush 'Fg'
     } else {
-        $script:DotStatus.Fill = ConvertTo-Brush '#F23F42'
+        $script:DotStatus.Fill = ConvertTo-ThemeBrush 'Danger'
         $script:LblStatus.Text = 'Не запущен'
-        $script:LblStatus.Foreground = ConvertTo-Brush '#F2F3F5'
+        $script:LblStatus.Foreground = ConvertTo-ThemeBrush 'Fg'
     }
     if ($script:LastRunning -ne $state.Running) {
         if ($null -ne $script:LastRunning) {
@@ -4417,14 +4730,12 @@ function Refresh-Status {
         $script:LastRunning = $state.Running
     }
     if ($script:LblMode) {
-        $gui = "Оболочка GUI $($script:GuiVersion)."
         if ($state.ServiceInstalled) {
-            $hint = if ($state.Strategy) { $state.Strategy } else { 'неизвестно' }
-            $run = if ($state.ServiceRunning) { 'работает' } else { 'установлена, сейчас остановлена' }
-            $script:LblMode.Text = "$gui Служба zapret $run ($hint)."
+            $run = if ($state.ServiceRunning) { 'Служба работает' } else { 'Служба остановлена' }
+            if ($state.Strategy) { $run = "$run · $($state.Strategy)" }
+            $script:LblMode.Text = $run
         } else {
-            $run = if ($state.Running) { 'winws запущен' } else { 'winws не запущен' }
-            $script:LblMode.Text = "$gui Обычный запуск, $run."
+            $script:LblMode.Text = if ($state.Running) { 'Запущен вручную' } else { 'Служба не установлена' }
         }
     }
 }
@@ -4626,414 +4937,359 @@ function Find-OfficialTest {
     return $null
 }
 
-$xaml = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ZAPRET"
-        Width="900" Height="640" MinWidth="800" MinHeight="600"
-        WindowStartupLocation="CenterScreen"
-        WindowStyle="None" ResizeMode="CanResize"
-        AllowsTransparency="False" BorderThickness="0"
-        UseLayoutRounding="True" SnapsToDevicePixels="True"
-        Background="#1E1F22"
-        FontFamily="Segoe UI" FontSize="13"
-        Foreground="#DBDEE1">
-  <Window.Resources>
-    <Style TargetType="TextBox">
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Foreground" Value="#F2F3F5"/>
-      <Setter Property="BorderBrush" Value="#1E1F22"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="12,9"/>
-      <Setter Property="CaretBrush" Value="#F2F3F5"/>
-    </Style>
-    <Style TargetType="ComboBox">
-      <Setter Property="Padding" Value="10,7"/>
-      <Setter Property="Margin" Value="0,0,0,10"/>
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Foreground" Value="#DBDEE1"/>
-      <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-    <Style TargetType="ListBox">
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Foreground" Value="#DBDEE1"/>
-      <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-    <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="#B5BAC1"/>
-    </Style>
-    <Style TargetType="ProgressBar">
-      <Setter Property="Height" Value="8"/>
-      <Setter Property="Foreground" Value="#5865F2"/>
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="BorderThickness" Value="0"/>
+$xamlCommon = @'
+    <SolidColorBrush x:Key="Bg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Sidebar" Color="#F3F5F8"/>
+    <SolidColorBrush x:Key="CardBg" Color="#F8F8FA"/>
+    <SolidColorBrush x:Key="FieldBg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="FieldBorder" Color="#D5D7DE"/>
+    <SolidColorBrush x:Key="Fg" Color="#101114"/>
+    <SolidColorBrush x:Key="MutedFg" Color="#747986"/>
+    <SolidColorBrush x:Key="Border" Color="#D5D7DE"/>
+    <SolidColorBrush x:Key="Hover" Color="#ECEEF2"/>
+    <SolidColorBrush x:Key="Selected" Color="#E8F3FF"/>
+    <SolidColorBrush x:Key="Accent" Color="#0878F9"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#066BE0"/>
+    <SolidColorBrush x:Key="AccentFg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="AccentText" Color="#0B63D6"/>
+    <SolidColorBrush x:Key="LogoBg" Color="#0878F9"/>
+    <SolidColorBrush x:Key="LogoFg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Danger" Color="#DC2626"/>
+    <SolidColorBrush x:Key="DangerBg" Color="#FEF2F2"/>
+    <SolidColorBrush x:Key="DangerFg" Color="#B91C1C"/>
+    <SolidColorBrush x:Key="DangerBorder" Color="#FECACA"/>
+    <SolidColorBrush x:Key="Warn" Color="#D97706"/>
+    <SolidColorBrush x:Key="WarnBg" Color="#FFFBEB"/>
+    <SolidColorBrush x:Key="WarnFg" Color="#92400E"/>
+    <SolidColorBrush x:Key="WarnBorder" Color="#FDE68A"/>
+    <SolidColorBrush x:Key="Success" Color="#16A34A"/>
+    <SolidColorBrush x:Key="Scrim" Color="#D9FFFFFF"/>
+    <SolidColorBrush x:Key="Chip" Color="#EEF2F6"/>
+
+    <Style x:Key="ButtonFocus" TargetType="Control">
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="ProgressBar">
-            <Border Background="#1E1F22" CornerRadius="4" Height="8">
-              <Grid>
-                <Border x:Name="PART_Track" CornerRadius="4"/>
-                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="#5865F2" CornerRadius="4"/>
-              </Grid>
-            </Border>
+          <ControlTemplate TargetType="Control">
+            <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="9"/>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-    <Style TargetType="ScrollBar">
-      <Setter Property="Width" Value="8"/>
+
+    <Style x:Key="IconPath" TargetType="Path">
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="StrokeThickness" Value="1.8"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
     </Style>
-    <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="#2B2D31"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="16"/>
+
+    <Style x:Key="IconPathFill" TargetType="Path">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
     </Style>
-    <Style x:Key="Section" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#949BA4"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Margin" Value="4,14,0,8"/>
-    </Style>
-    <ControlTemplate x:Key="BtnTpl" TargetType="Button">
-      <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
-        </Trigger>
-        <Trigger Property="IsPressed" Value="True">
-          <Setter TargetName="bd" Property="Opacity" Value="0.76"/>
-        </Trigger>
-        <Trigger Property="IsEnabled" Value="False">
-          <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
-        </Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate>
-    <ControlTemplate x:Key="BtnTplSquare" TargetType="Button">
-      <Grid x:Name="root" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Grid>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="root" Property="Opacity" Value="0.88"/>
-        </Trigger>
-        <Trigger Property="IsPressed" Value="True">
-          <Setter TargetName="root" Property="Opacity" Value="0.76"/>
-        </Trigger>
-        <Trigger Property="IsEnabled" Value="False">
-          <Setter TargetName="root" Property="Opacity" Value="0.4"/>
-        </Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate>
-    <Style x:Key="Btn" TargetType="Button">
-      <Setter Property="Foreground" Value="#DBDEE1"/>
-      <Setter Property="Background" Value="#4E5058"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="12,9"/>
-      <Setter Property="Margin" Value="0,0,0,8"/>
+
+    <Style x:Key="BaseButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="MinHeight" Value="32"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Template" Value="{StaticResource BtnTpl}"/>
-    </Style>
-    <Style x:Key="BtnAccent" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#248046"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-    <Style x:Key="BtnBlurple" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#5865F2"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-    <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#DA373C"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-    <Style x:Key="BtnWarn" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#A84800"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-  </Window.Resources>
-
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="34"/>
-      <RowDefinition Height="*"/>
-    </Grid.RowDefinitions>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="76"/>
-      <ColumnDefinition Width="*"/>
-    </Grid.ColumnDefinitions>
-    <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#17181C" Padding="0" SnapsToDevicePixels="True">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="46"/>
-          <ColumnDefinition Width="46"/>
-        </Grid.ColumnDefinitions>
-        <Border x:Name="DragMain" Background="Transparent" Padding="12,0">
-          <TextBlock Text="ZAPRET GUI" Foreground="#DCDDDE" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        </Border>
-        <Button Grid.Column="1" x:Name="BtnMinimizeMain" Content="—" Style="{StaticResource Btn}" Width="Auto" Height="34" Margin="0" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#202225" FontSize="16"/>
-        <Button Grid.Column="2" x:Name="BtnCloseMain" Content="×" Style="{StaticResource Btn}" Template="{StaticResource BtnTplSquare}" Width="Auto" Height="34" Margin="0" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#B83A3A" Foreground="White" FontSize="17"/>
-      </Grid>
-    </Border>
-    <Border Grid.Row="1" Grid.Column="0" Background="#17181C">
-      <StackPanel Margin="0,12,0,0" HorizontalAlignment="Center">
-        <Grid Width="56" Height="56">
-          <Border x:Name="BrandFallback" Width="56" Height="56" CornerRadius="16" Background="#5865F2">
-            <TextBlock Text="Z" Foreground="White" FontWeight="Bold" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
-          <Image x:Name="ImgBrand" Width="56" Height="56" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" Visibility="Collapsed"/>
-        </Grid>
-        <Button x:Name="BtnSettings" ToolTip="Настройки" Style="{StaticResource Btn}" Width="56" Height="56" Margin="0,14,0,0" Padding="0" Background="Transparent">
-          <Grid>
-            <Image x:Name="ImgSettingsGear" Width="56" Height="56" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" Visibility="Collapsed"/>
-            <TextBlock x:Name="TxtSettingsGearFallback" Text="⚙" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Grid>
-        </Button>
-        <Button x:Name="BtnAbout" ToolTip="О программе" Style="{StaticResource Btn}" Width="56" Height="56" Margin="0,12,0,0" Padding="0" Background="Transparent">
-          <Grid>
-            <Image x:Name="ImgAbout" Width="56" Height="56" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" Visibility="Collapsed"/>
-            <TextBlock x:Name="TxtAboutFallback" Text="i" FontFamily="Georgia" FontSize="16" FontStyle="Italic" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Grid>
-        </Button>
-        <Button x:Name="BtnBugReport" ToolTip="Сообщить об ошибке" Style="{StaticResource Btn}" Width="56" Height="56" Margin="0,12,0,0" Padding="0" Background="Transparent">
-          <Grid>
-            <Image x:Name="ImgBug" Width="56" Height="56" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" Visibility="Collapsed"/>
-            <TextBlock x:Name="TxtBugFallback" FontFamily="Segoe UI Emoji" Text="🐞" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Grid>
-        </Button>
-      </StackPanel>
-    </Border>
-
-    <Grid Grid.Row="1" Grid.Column="1" Background="#313338">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
-        <RowDefinition Height="Auto"/>
-      </Grid.RowDefinitions>
-
-      <Border Grid.Row="0" Background="#2B2D31" Padding="16,12">
-        <StackPanel>
-          <DockPanel>
-            <Button x:Name="BtnStart" DockPanel.Dock="Right" Content="Запустить" Style="{StaticResource BtnAccent}" Margin="8,0,0,0" Padding="16,8" Width="Auto"/>
-            <Button x:Name="BtnStop" DockPanel.Dock="Right" Content="Стоп" Style="{StaticResource Btn}" Margin="0" Padding="16,8" Width="Auto"/>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="#" Foreground="#80848E" FontSize="20" FontWeight="Bold" Margin="0,0,6,1"/>
-              <TextBlock Text="zapret" FontSize="16" FontWeight="Bold" Foreground="#F2F3F5" VerticalAlignment="Center" Margin="0,0,14,0"/>
-              <Ellipse x:Name="DotStatus" Width="10" Height="10" Fill="#80848E" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <TextBlock x:Name="LblStatus" Text="проверка..." FontWeight="SemiBold" VerticalAlignment="Center"/>
-            </StackPanel>
-          </DockPanel>
-          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-            <TextBlock x:Name="LblGuiVersion" Text="GUI" Foreground="#DCDDDE" FontSize="12"/>
-            <TextBlock Text="  ·  " Foreground="#80848E" FontSize="12"/>
-            <TextBlock x:Name="LblZapretVer" Text="zapret —" Foreground="#DCDDDE" FontSize="12"/>
-          </StackPanel>
-          <DockPanel x:Name="PnlUpdate" Visibility="Collapsed" Margin="0,10,0,0">
-            <Button x:Name="BtnRelease" DockPanel.Dock="Right" Content="Релиз" Style="{StaticResource BtnBlurple}" Margin="12,0,0,0" Padding="14,6" Width="Auto"/>
-            <Border Background="#3C2A1E" CornerRadius="8" Padding="10,8">
-              <TextBlock x:Name="LblUpdate" TextWrapping="Wrap" Foreground="#F0B232" VerticalAlignment="Center"/>
-            </Border>
-          </DockPanel>
-        </StackPanel>
-      </Border>
-
-      <Grid Grid.Row="1" Margin="16">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="12"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition x:Name="ColHealthCustomGap" Width="0"/>
-          <ColumnDefinition x:Name="ColHealthCustom" Width="0"/>
-        </Grid.ColumnDefinitions>
-        <Border x:Name="CardDiscord" Grid.Column="0" Background="#2B2D31" CornerRadius="8" Padding="16" Cursor="Hand" ToolTip="Нажмите, чтобы проверить сейчас">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-              <Image x:Name="ImgDiscordMark" Width="48" Height="44" Margin="0,0,10,0" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" Visibility="Collapsed"/>
-              <Ellipse x:Name="DotDiscord" Width="8" Height="8" Fill="#5865F2" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <TextBlock Text="DISCORD" FontWeight="Bold" FontSize="12" Foreground="#DCDDDE" VerticalAlignment="Center"/>
-              <TextBlock x:Name="LblDiscordSummary" Text="" Foreground="#DCDDDE" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/>
-            </StackPanel>
-            <StackPanel x:Name="PnlDiscord"/>
-          </DockPanel>
-        </Border>
-        <Border x:Name="CardYoutube" Grid.Column="2" Background="#2B2D31" CornerRadius="8" Padding="16" Cursor="Hand" ToolTip="Нажмите, чтобы проверить сейчас">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-              <Image x:Name="ImgYoutubeMark" Width="48" Height="44" Margin="0,0,10,0" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" Visibility="Collapsed"/>
-              <Ellipse x:Name="DotYoutube" Width="8" Height="8" Fill="#F23F42" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <TextBlock Text="YOUTUBE" FontWeight="Bold" FontSize="12" Foreground="#DCDDDE" VerticalAlignment="Center"/>
-              <TextBlock x:Name="LblYoutubeSummary" Text="" Foreground="#DCDDDE" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/>
-            </StackPanel>
-            <StackPanel x:Name="PnlYoutube"/>
-          </DockPanel>
-        </Border>
-        <Border x:Name="CardCustom" Grid.Column="4" Background="#2B2D31" CornerRadius="8" Padding="16" Cursor="Hand" ToolTip="Нажмите, чтобы проверить сейчас" Visibility="Collapsed">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-              <Ellipse Width="8" Height="8" Fill="#F0B232" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <TextBlock Text="СВОИ" FontWeight="Bold" FontSize="12" Foreground="#DCDDDE" VerticalAlignment="Center"/>
-              <TextBlock x:Name="LblCustomSummary" Text="" Foreground="#DCDDDE" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/>
-            </StackPanel>
-            <StackPanel x:Name="PnlCustom"/>
-          </DockPanel>
-        </Border>
-      </Grid>
-
-      <Border x:Name="PnlSiteBar" Grid.Row="2" Background="#2B2D31" Padding="14,12" Visibility="Collapsed">
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="10"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="8"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="8"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <Border Background="#1E1F22" CornerRadius="8">
-            <Grid>
-              <TextBlock x:Name="TxtHostHint" Text="не открывается — Добавить; тормозит без VPN — Не трогать" Foreground="#6D6F78" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
-              <TextBox x:Name="TxtHost" Background="Transparent" VerticalContentAlignment="Center" ToolTip="Добавить сайт — в обход DPI. Не трогать — не подделывать пакеты рабочего сайта"/>
-            </Grid>
-          </Border>
-          <Button x:Name="BtnAdd" Grid.Column="2" Content="Добавить сайт" Style="{StaticResource BtnAccent}" Margin="0" Padding="18,9" ToolTip="Сайт заблокирован — включить обход DPI"/>
-          <Button x:Name="BtnExclude" Grid.Column="4" Content="Не трогать" Style="{StaticResource BtnWarn}" Margin="0" Padding="18,9" ToolTip="Сайт открывается без VPN, но zapret его режет. Домен и IPv4 уйдут в исключения"/>
-          <Button x:Name="BtnSiteTest" Grid.Column="6" Content="Тест сайтов" Style="{StaticResource BtnBlurple}" Margin="0" Padding="18,9" ToolTip="Проверить URL разными стратегиями"/>
-        </Grid>
-      </Border>
-    </Grid>
-    <Border x:Name="PnlOverlay" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" Background="#E61E1F22" Panel.ZIndex="80">
-      <Border Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#2B2D31" CornerRadius="12" Padding="28,26">
-        <StackPanel>
-          <Image x:Name="ImgOverlayBrand" Width="64" Height="64" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,16" Visibility="Collapsed"/>
-          <Border x:Name="OverlayBrandFallback" Width="48" Height="48" CornerRadius="24" Background="#5865F2" HorizontalAlignment="Center" Margin="0,0,0,16">
-            <TextBlock Text="Z" Foreground="White" FontWeight="Bold" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
-          <TextBlock x:Name="LblOverlayTitle" Text="Подготовка zapret" FontSize="18" FontWeight="Bold" Foreground="#F2F3F5" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-          <TextBlock x:Name="LblOverlaySub" Text="Проверяю файлы..." TextWrapping="Wrap" TextAlignment="Center" Foreground="#B5BAC1" Margin="0,0,0,18"/>
-          <ProgressBar x:Name="PrgOverlay" Minimum="0" Maximum="100" Value="0"/>
-          <TextBlock x:Name="LblOverlayPct" Text="" Foreground="#949BA4" HorizontalAlignment="Center" FontSize="12" Margin="0,8,0,16"/>
-          <Button x:Name="BtnOverlayRetry" Content="Указать папку вручную" Style="{StaticResource Btn}" Visibility="Collapsed" HorizontalAlignment="Center" Width="240" Margin="0"/>
-          <Button x:Name="BtnOverlayCancel" Content="Остановить" Style="{StaticResource BtnDanger}" Visibility="Collapsed" HorizontalAlignment="Center" Width="240" Margin="0,8,0,0"/>
-        </StackPanel>
-      </Border>
-    </Border>
-  </Grid>
-</Window>
-'@
-
-$xamlSettings = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Настройки"
-        Width="980" Height="700" MinWidth="880" MinHeight="620"
-        WindowStartupLocation="CenterOwner"
-        WindowStyle="None" ResizeMode="CanResize"
-        AllowsTransparency="False" BorderThickness="0"
-        UseLayoutRounding="True" SnapsToDevicePixels="True"
-        Background="#1E1F22"
-        FontFamily="Segoe UI" FontSize="13"
-        Foreground="#DBDEE1"
-        ShowInTaskbar="False">
-  <Window.Resources>
-    <Style TargetType="TextBox">
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Foreground" Value="#F2F3F5"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="8,6"/>
-      <Setter Property="CaretBrush" Value="#F2F3F5"/>
-    </Style>
-    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#1E1F22"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#F2F3F5"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#1E1F22"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#F2F3F5"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#5865F2"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="#B5BAC1"/>
-    <ControlTemplate x:Key="DarkComboToggle" TargetType="ToggleButton">
-      <Border x:Name="Chrome" Background="#1E1F22" CornerRadius="6" MinHeight="28">
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="28"/>
-          </Grid.ColumnDefinitions>
-          <Path Grid.Column="1" Fill="#F2F3F5" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0 0 L 4 4 L 8 0 Z"/>
-        </Grid>
-      </Border>
-    </ControlTemplate>
-    <Style TargetType="ComboBoxItem">
-      <Setter Property="Foreground" Value="#F2F3F5"/>
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Padding" Value="10,7"/>
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocus}"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="ComboBoxItem">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="9"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsHighlighted" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#5865F2"/>
-                <Setter Property="Foreground" Value="#FFFFFF"/>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Opacity" Value="0.86"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Surface" Property="Opacity" Value="0.72"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Foreground" Value="#80848E"/>
+                <Setter TargetName="Surface" Property="Opacity" Value="0.45"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+
+    <Style x:Key="Btn" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
+    </Style>
+
+    <Style x:Key="BtnAccent" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource AccentFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+
+    <Style x:Key="BtnBlurple" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
+    </Style>
+
+    <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="Background" Value="{DynamicResource DangerBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource DangerFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}"/>
+    </Style>
+
+    <Style x:Key="BtnWarn" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="Background" Value="{DynamicResource WarnBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource WarnFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WarnBorder}"/>
+    </Style>
+
+    <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Hover}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="NavButtonActive" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource AccentFg}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource AccentHover}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="WindowButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="Width" Value="30"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="MinHeight" Value="26"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="6">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Hover}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource WindowButton}"/>
+
+    <Style x:Key="ThemeButton" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource MutedFg}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="30"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="6">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Hover}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Bg}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="14"/>
+    </Style>
+
+    <Style x:Key="Field" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource FieldBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource FieldBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="MinHeight" Value="32"/>
+    </Style>
+
+    <Style x:Key="Heading" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}"/>
+
+    <Style x:Key="Muted" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource MutedFg}"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+
+    <Style x:Key="CardTitle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource Fg}"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+
+    <Style TargetType="RichTextBox">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+    <Style TargetType="Label">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+    </Style>
+
+    <ControlTemplate x:Key="ComboToggle" TargetType="ToggleButton">
+      <Border x:Name="Chrome" Background="{DynamicResource FieldBg}" BorderBrush="{DynamicResource FieldBorder}"
+              BorderThickness="1" CornerRadius="8" MinHeight="32">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="30"/>
+          </Grid.ColumnDefinitions>
+          <Path Grid.Column="1" Stroke="{DynamicResource MutedFg}" StrokeThickness="1.8" StrokeStartLineCap="Round"
+                StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Data="M7 10 L12 15 L17 10" Width="18" Height="18" Stretch="Uniform"/>
+        </Grid>
+      </Border>
+    </ControlTemplate>
+
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource MutedFg}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style TargetType="ComboBox">
       <Setter Property="Padding" Value="8,5"/>
       <Setter Property="Margin" Value="0,0,0,6"/>
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Foreground" Value="#F2F3F5"/>
+      <Setter Property="Background" Value="{DynamicResource FieldBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="SnapsToDevicePixels" Value="True"/>
       <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
       <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
       <Setter Property="MaxDropDownHeight" Value="280"/>
-      <Setter Property="MinHeight" Value="30"/>
+      <Setter Property="MinHeight" Value="32"/>
       <Setter Property="OverridesDefaultStyle" Value="True"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ComboBox">
             <Grid>
-              <ToggleButton x:Name="ToggleButton"
-                            Focusable="False"
-                            ClickMode="Press"
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Stretch"
-                            Background="#1E1F22"
-                            Template="{StaticResource DarkComboToggle}"
+              <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                            Template="{StaticResource ComboToggle}"
                             IsChecked="{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
-              <ContentPresenter x:Name="ContentSite"
-                                IsHitTestVisible="False"
-                                Margin="10,6,28,6"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Left"
+              <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False" Margin="11,6,30,6"
+                                VerticalAlignment="Center" HorizontalAlignment="Left"
                                 Content="{TemplateBinding SelectionBoxItem}"
                                 ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
-                                TextElement.Foreground="#F2F3F5"/>
-              <Popup x:Name="PART_Popup"
-                     Placement="Bottom"
-                     AllowsTransparency="True"
-                     Focusable="False"
-                     PopupAnimation="Slide"
-                     IsOpen="{TemplateBinding IsDropDownOpen}">
-                <Border MinWidth="{TemplateBinding ActualWidth}"
-                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                        Background="#1E1F22"
-                        BorderBrush="#3F4147"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="2">
+                                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+              <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
+                     PopupAnimation="Slide" IsOpen="{TemplateBinding IsDropDownOpen}">
+                <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                        Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Border}"
+                        BorderThickness="1" CornerRadius="10" Padding="4">
                   <ScrollViewer SnapsToDevicePixels="True">
                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                   </ScrollViewer>
@@ -5044,14 +5300,15 @@ $xamlSettings = @'
         </Setter.Value>
       </Setter>
     </Style>
+
     <Style TargetType="ListBox">
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Foreground" Value="#F2F3F5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBox">
-            <Border Background="#1E1F22" CornerRadius="6" Padding="4">
+            <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="2">
               <ScrollViewer Focusable="False">
                 <ItemsPresenter/>
               </ScrollViewer>
@@ -5060,413 +5317,685 @@ $xamlSettings = @'
         </Setter.Value>
       </Setter>
     </Style>
+
     <Style TargetType="ListBoxItem">
-      <Setter Property="Foreground" Value="#F2F3F5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="Padding" Value="9,5"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
               <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#35373C"/>
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#5865F2"/>
-                <Setter Property="Foreground" Value="#FFFFFF"/>
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Selected}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+
     <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="#F2F3F5"/>
-    </Style>
-    <Style x:Key="Section" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#DCDDDE"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Margin" Value="2,6,0,4"/>
-    </Style>
-    <ControlTemplate x:Key="BtnTpl" TargetType="Button">
-      <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
-        </Trigger>
-        <Trigger Property="IsEnabled" Value="False">
-          <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
-        </Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate>
-    <ControlTemplate x:Key="BtnTplSquare" TargetType="Button">
-      <Grid x:Name="root" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Grid>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="root" Property="Opacity" Value="0.88"/>
-        </Trigger>
-        <Trigger Property="IsEnabled" Value="False">
-          <Setter TargetName="root" Property="Opacity" Value="0.4"/>
-        </Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate>
-    <Style x:Key="Btn" TargetType="Button">
-      <Setter Property="Foreground" Value="#DBDEE1"/>
-      <Setter Property="Background" Value="#4E5058"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="8,5"/>
-      <Setter Property="Margin" Value="0,0,6,6"/>
-      <Setter Property="MinHeight" Value="28"/>
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="FontSize" Value="13"/>
-      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <Style TargetType="TabItem">
+      <Setter Property="Foreground" Value="{DynamicResource MutedFg}"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Template" Value="{StaticResource BtnTpl}"/>
-    </Style>
-    <Style x:Key="BtnAccent" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#248046"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-    <Style x:Key="BtnBlurple" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#5865F2"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-    <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#DA373C"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-  </Window.Resources>
-  <Grid Background="#313338">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="34"/>
-      <RowDefinition Height="*"/>
-    </Grid.RowDefinitions>
-    <Border Grid.Row="0" Background="#202225" Padding="0" SnapsToDevicePixels="True">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="46"/>
-          <ColumnDefinition Width="46"/>
-        </Grid.ColumnDefinitions>
-        <Border x:Name="DragSettings" Background="Transparent" Padding="12,0">
-          <TextBlock Text="НАСТРОЙКИ ZAPRET" Foreground="#DCDDDE" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        </Border>
-        <Button Grid.Column="1" x:Name="BtnMinimizeSettings" Content="—" Style="{StaticResource Btn}" Width="Auto" Height="34" Margin="0" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#202225" FontSize="16"/>
-        <Button Grid.Column="2" x:Name="BtnCloseSettings" Content="×" Style="{StaticResource Btn}" Template="{StaticResource BtnTplSquare}" Width="Auto" Height="34" Margin="0" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#B83A3A" Foreground="White" FontSize="17"/>
-      </Grid>
-    </Border>
-    <Grid Grid.Row="1">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
-        <RowDefinition Height="148"/>
-      </Grid.RowDefinitions>
-    <Border Grid.Row="0" Background="#2B2D31" Padding="12,8">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <TextBlock Text="Папка zapret" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="#DCDDDE"/>
-        <Border Grid.Column="1" Background="#1E1F22" CornerRadius="6" Margin="0,0,8,0">
-          <TextBox x:Name="TxtPath" Background="Transparent" VerticalContentAlignment="Center"/>
-        </Border>
-        <Button x:Name="BtnBrowse" Grid.Column="2" Content="Обзор" Style="{StaticResource Btn}" Margin="0,0,6,0" Padding="10,5" Width="Auto"/>
-        <Button x:Name="BtnScan" Grid.Column="3" Content="Сканировать" Style="{StaticResource BtnBlurple}" Margin="0" Padding="10,5" Width="Auto" Visibility="Collapsed"/>
-      </Grid>
-    </Border>
-    <Grid Grid.Row="1">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="0"/>
-      </Grid.ColumnDefinitions>
-      <Border Grid.Column="0" Background="#2B2D31" Padding="10,8">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-          </Grid.RowDefinitions>
-          <StackPanel>
-            <TextBlock Text="СТРАТЕГИЯ" Style="{StaticResource Section}" Margin="2,0,0,4"/>
-            <Border Background="#1E1F22" CornerRadius="6" Margin="0,0,0,6" Padding="0,1">
-              <ComboBox x:Name="CmbStrategy" Margin="0" Background="#1E1F22" Foreground="#F2F3F5" BorderThickness="0"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="TabSurface" CornerRadius="8" Padding="14,7" Background="Transparent" Margin="0,0,4,0">
+              <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
             </Border>
-            <TextBlock Text="АВТОПРОВЕРКА" Style="{StaticResource Section}" Margin="2,0,0,4"/>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-              <Border Background="#1E1F22" CornerRadius="6" Width="64" Height="28" Margin="0,0,8,0">
-                <TextBox x:Name="TxtHealthInterval" Text="1" Padding="4,2" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="TabSurface" Property="Background" Value="{DynamicResource Hover}"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="TabSurface" Property="Background" Value="{DynamicResource Accent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource AccentFg}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+'@
+
+$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ПРОРЫВ" Width="760" Height="500" MinWidth="680" MinHeight="430"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}"
+        FontFamily="Segoe UI" FontSize="13">
+  <Window.Resources>
+    <!-- common styles -->
+  </Window.Resources>
+  <Border BorderBrush="{DynamicResource Border}" BorderThickness="1">
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="188"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <Border Grid.Column="0" Background="{DynamicResource Sidebar}"
+              BorderBrush="{DynamicResource Border}" BorderThickness="0,0,1,0">
+        <DockPanel Margin="8,14,8,10">
+          <StackPanel DockPanel.Dock="Top">
+            <StackPanel Orientation="Horizontal" Margin="10,0,0,0">
+              <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource LogoBg}">
+                <Grid>
+                  <Image x:Name="ImgBrand" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
+                  <TextBlock x:Name="BrandFallback" Text="П" Foreground="{DynamicResource LogoFg}" FontWeight="Bold" FontSize="16"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
               </Border>
-              <TextBlock Text="минут" Foreground="#DCDDDE" VerticalAlignment="Center"/>
+              <TextBlock Text="ПРОРЫВ" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                         Margin="9,0,0,0" Foreground="{DynamicResource Fg}"/>
             </StackPanel>
-            <TextBlock Text="УПРАВЛЕНИЕ" Style="{StaticResource Section}"/>
+            <StackPanel Margin="0,18,0,0">
+              <Button x:Name="BtnNavHome" Style="{StaticResource NavButtonActive}" Margin="0,0,0,2"
+                      ToolTip="Главная" AutomationProperties.Name="Главная">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource IconPath}" Width="16" Height="16" Margin="0,0,9,0"
+                        Data="M3 10.5 L12 3 L21 10.5 V21 H15 V14 H9 V21 H3 Z"/>
+                  <TextBlock Text="Главная" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="BtnSettings" Style="{StaticResource NavButton}" Margin="0,0,0,2"
+                      ToolTip="Настройки" AutomationProperties.Name="Настройки">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource IconPath}" Width="16" Height="16" Margin="0,0,9,0"
+                        Data="M12 15.2 A3.2 3.2 0 1 0 12 8.8 A3.2 3.2 0 1 0 12 15.2 Z M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M4.9 4.9 L7 7 M17 17 L19.1 19.1 M19.1 4.9 L17 7 M7 17 L4.9 19.1"/>
+                  <TextBlock Text="Настройки" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="BtnAbout" Style="{StaticResource NavButton}" Margin="0,0,0,2"
+                      ToolTip="О программе" AutomationProperties.Name="О программе">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource IconPath}" Width="16" Height="16" Margin="0,0,9,0"
+                        Data="M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 Z M12 11 V16.5 M12 7.4 V8"/>
+                  <TextBlock Text="О программе" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="50"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{DynamicResource Bg}"
+                BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+          <DockPanel Margin="14,0,8,0" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Border Background="{DynamicResource Sidebar}" CornerRadius="8" Padding="2" Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="BtnThemeLight" Style="{StaticResource ThemeButton}" GroupName="MainTheme"
+                               ToolTip="Светлая тема" AutomationProperties.Name="Светлая тема">
+                    <Path Style="{StaticResource IconPath}" Width="15" Height="15"
+                          Data="M12 16.5 A4.5 4.5 0 1 0 12 7.5 A4.5 4.5 0 1 0 12 16.5 Z M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 L6.5 6.5 M17.5 17.5 L19 19 M19 5 L17.5 6.5 M6.5 17.5 L5 19"/>
+                  </RadioButton>
+                  <RadioButton x:Name="BtnThemeDark" Style="{StaticResource ThemeButton}" GroupName="MainTheme"
+                               ToolTip="Тёмная тема" AutomationProperties.Name="Тёмная тема">
+                    <Path Style="{StaticResource IconPath}" Width="15" Height="15"
+                          Data="M20.5 14.5 A9 9 0 0 1 9.5 3.5 A9 9 0 1 0 20.5 14.5 Z"/>
+                  </RadioButton>
+                </StackPanel>
+              </Border>
+              <Button x:Name="BtnBugReport" Style="{StaticResource WindowButton}" ToolTip="Сообщить об ошибке"
+                      AutomationProperties.Name="Сообщить об ошибке">
+                <Path x:Name="IcoBug" Style="{StaticResource IconPath}" Width="15" Height="15"
+                      Data="M9 8 A3 3 0 0 1 15 8 M8 12 H16 M8 16 H16 M12 8 V20 M7.5 10 L5 8.5 M16.5 10 L19 8.5 M7.5 14 L5 15 M16.5 14 L19 15"/>
+              </Button>
+              <Border Width="1" Height="18" Background="{DynamicResource Border}" Margin="6,0"/>
+              <Button x:Name="BtnMinimizeMain" Style="{StaticResource WindowButton}" ToolTip="Свернуть" AutomationProperties.Name="Свернуть">
+                <Path Style="{StaticResource IconPath}" Width="13" Height="13" Data="M5 12 H19"/>
+              </Button>
+              <Button x:Name="BtnMaximizeMain" Style="{StaticResource WindowButton}" ToolTip="Развернуть" AutomationProperties.Name="Развернуть">
+                <Path Style="{StaticResource IconPath}" Width="12" Height="12" Data="M6 6 H18 V18 H6 Z"/>
+              </Button>
+              <Button x:Name="BtnCloseMain" Style="{StaticResource WindowButton}" ToolTip="Закрыть окно"
+                      Foreground="{DynamicResource Danger}" AutomationProperties.Name="Закрыть окно">
+                <Path Style="{StaticResource IconPath}" Width="13" Height="13" Data="M6 6 L18 18 M18 6 L6 18"/>
+              </Button>
+            </StackPanel>
+            <Border x:Name="DragMain" Background="Transparent"/>
+          </DockPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="16,14,16,14">
+            <TextBlock Text="Главная" Style="{StaticResource Heading}"/>
+
+            <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,12,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="38" Height="38" CornerRadius="11" Background="{DynamicResource Chip}" VerticalAlignment="Center">
+                  <Ellipse x:Name="DotStatus" Width="12" Height="12" Fill="{DynamicResource MutedFg}"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                  <TextBlock x:Name="LblStatus" Text="Проверяю состояние…" FontSize="17" FontWeight="SemiBold"
+                             Foreground="{DynamicResource Fg}" TextTrimming="CharacterEllipsis"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                    <TextBlock x:Name="LblGuiVersion" Text="GUI" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="  ·  " Style="{StaticResource Muted}"/>
+                    <TextBlock x:Name="LblZapretVer" Text="zapret —" Style="{StaticResource Muted}"/>
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button x:Name="BtnStop" Content="Остановить" Style="{StaticResource Btn}"
+                          MinHeight="34" Padding="14,7" Margin="0,0,7,0"/>
+                  <Button x:Name="BtnStart" Content="Запустить" Style="{StaticResource BtnAccent}"
+                          MinHeight="34" Padding="16,7"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border x:Name="PnlUpdate" Visibility="Collapsed" Style="{StaticResource Card}"
+                    Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource WarnBorder}"
+                    Padding="12,9" Margin="0,8,0,0">
+              <DockPanel>
+                <Button x:Name="BtnRelease" DockPanel.Dock="Right" Content="Релиз" Style="{StaticResource Btn}"
+                        Foreground="{DynamicResource WarnFg}" BorderBrush="{DynamicResource WarnBorder}"
+                        Margin="8,0,0,0" Padding="12,5"/>
+                <TextBlock x:Name="LblUpdate" TextWrapping="Wrap" Foreground="{DynamicResource WarnFg}" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+
+            <DockPanel Margin="1,16,1,8">
+              <Button x:Name="BtnRefreshHealth" DockPanel.Dock="Right" Content="Проверить" Style="{StaticResource Btn}"
+                      MinHeight="28" Padding="11,4" ToolTip="Проверить доступность сейчас"/>
+              <TextBlock Text="Доступность" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+            </DockPanel>
+
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="8"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="ColHealthCustomGap" Width="0"/>
+                <ColumnDefinition x:Name="ColHealthCustom" Width="0"/>
               </Grid.ColumnDefinitions>
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-              </Grid.RowDefinitions>
-              <Button Grid.Row="0" Grid.Column="0" x:Name="BtnRestart" Content="Перезапустить" Style="{StaticResource Btn}"/>
-              <Button Grid.Row="0" Grid.Column="1" x:Name="BtnInstallService" Content="Включить выбранную" Style="{StaticResource Btn}" Margin="0,0,0,6" ToolTip="Выбранную стратегию поставить службой"/>
-              <Button Grid.Row="1" Grid.Column="0" x:Name="BtnRemoveService" Content="Выключить" Style="{StaticResource BtnDanger}"/>
-              <Button Grid.Row="1" Grid.Column="1" x:Name="BtnTestCurrent" Content="Тест текущей" Style="{StaticResource Btn}" Margin="0,0,0,6" Visibility="Collapsed"/>
-              <Button Grid.Row="2" Grid.Column="0" x:Name="BtnTestAll" Content="Тест всех" Style="{StaticResource Btn}" ToolTip="Тест всех стратегий" Visibility="Collapsed"/>
-              <Button Grid.Row="2" Grid.Column="1" x:Name="BtnCancelTest" Content="Стоп теста" Style="{StaticResource BtnDanger}" Margin="0,0,0,6" IsEnabled="False" ToolTip="Остановить тест" Visibility="Collapsed"/>
-              <Button Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="BtnAutoBest" Content="Подобрать лучшую и включить" Style="{StaticResource BtnBlurple}" Margin="0,0,0,6"/>
-              <Button Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="BtnSiteTestSettings" Content="Тест сайтов" Style="{StaticResource Btn}" Margin="0,0,0,6" ToolTip="Проверить свои URL разными стратегиями" Visibility="Collapsed"/>
-              <Button Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" x:Name="BtnOfficialTest" Content="Консольный тест zapret" Style="{StaticResource Btn}" Margin="0,0,0,0" Visibility="Collapsed"/>
+              <Border x:Name="CardDiscord" Grid.Column="0" Style="{StaticResource Card}" Padding="12,10">
+                <DockPanel>
+                  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7" MinHeight="22">
+                    <TextBlock x:Name="LblDiscordSummary" DockPanel.Dock="Right" Style="{StaticResource Muted}"
+                               Margin="4,0,0,0" VerticalAlignment="Center"/>
+                    <Image x:Name="ImgDiscordMark" DockPanel.Dock="Left" Width="22" Height="22" Margin="0,0,7,0"
+                           Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
+                    <Ellipse x:Name="DotDiscord" DockPanel.Dock="Left" Width="8" Height="8" Fill="#5865F2"
+                             VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <TextBlock Text="Discord" Style="{StaticResource CardTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+                    <StackPanel x:Name="PnlDiscord"/>
+                  </ScrollViewer>
+                </DockPanel>
+              </Border>
+              <Border x:Name="CardYoutube" Grid.Column="2" Style="{StaticResource Card}" Padding="12,10">
+                <DockPanel>
+                  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7" MinHeight="22">
+                    <TextBlock x:Name="LblYoutubeSummary" DockPanel.Dock="Right" Style="{StaticResource Muted}"
+                               Margin="4,0,0,0" VerticalAlignment="Center"/>
+                    <Image x:Name="ImgYoutubeMark" DockPanel.Dock="Left" Width="22" Height="22" Margin="0,0,7,0"
+                           Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
+                    <Ellipse x:Name="DotYoutube" DockPanel.Dock="Left" Width="8" Height="8" Fill="#EF4444"
+                             VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <TextBlock Text="YouTube" Style="{StaticResource CardTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+                    <StackPanel x:Name="PnlYoutube"/>
+                  </ScrollViewer>
+                </DockPanel>
+              </Border>
+              <Border x:Name="CardCustom" Grid.Column="4" Style="{StaticResource Card}" Padding="12,10" Visibility="Collapsed">
+                <DockPanel>
+                  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7" MinHeight="22">
+                    <TextBlock x:Name="LblCustomSummary" DockPanel.Dock="Right" Style="{StaticResource Muted}"
+                               Margin="4,0,0,0" VerticalAlignment="Center"/>
+                    <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Fill="{DynamicResource Warn}"
+                             VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <TextBlock Text="Мои адреса" Style="{StaticResource CardTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+                    <StackPanel x:Name="PnlCustom"/>
+                  </ScrollViewer>
+                </DockPanel>
+              </Border>
             </Grid>
-          </StackPanel>
-          <StackPanel Grid.Row="1" Margin="0,8,0,0">
-            <TextBlock x:Name="LblStrategies" Text="" Foreground="#DCDDDE" FontSize="12" Margin="2,0,0,4"/>
-            <TextBlock x:Name="LblMode" TextWrapping="Wrap" Foreground="#DCDDDE" Margin="2,0,2,0" FontSize="12"/>
-          </StackPanel>
-        </Grid>
-      </Border>
-      <Border x:Name="PnlExtraSettings" Grid.Column="1" Padding="12,8" Visibility="Collapsed">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-          </Grid.RowDefinitions>
-          <TextBlock Text="Опрос своих адресов" FontSize="16" FontWeight="Bold" Foreground="#F2F3F5" Margin="0,0,0,4"/>
-          <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="#949BA4" FontSize="12" Margin="0,0,0,8" Text="Третья колонка на главном окне. Если список пуст — показываются только Discord и YouTube. Это не список zapret."/>
-          <Grid Grid.Row="2" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="8"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Border Background="#1E1F22" CornerRadius="6">
+
+            <Border x:Name="PnlSiteBar" Style="{StaticResource Card}" Padding="12,10" Margin="0,10,0,0" Visibility="Collapsed">
               <Grid>
-                <TextBlock x:Name="TxtCustomHealthHint" Text="сайт или сервер: example.com" Foreground="#6D6F78" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
-                <TextBox x:Name="TxtCustomHealth" Background="Transparent" VerticalContentAlignment="Center" ToolTip="Адрес для живой проверки на главном окне"/>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="7"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="7"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="7"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Field}">
+                  <Grid>
+                    <TextBlock x:Name="TxtHostHint" Text="не открывается — Добавить; тормозит без VPN — Не трогать"
+                               Foreground="{DynamicResource MutedFg}" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="TxtHost" Background="Transparent" VerticalContentAlignment="Center"
+                             ToolTip="Добавить сайт — в обход DPI. Не трогать — не подделывать пакеты рабочего сайта"/>
+                  </Grid>
+                </Border>
+                <Button x:Name="BtnAdd" Grid.Column="2" Content="Добавить сайт" Style="{StaticResource BtnAccent}"
+                        Padding="12,6" ToolTip="Сайт заблокирован — включить обход DPI"/>
+                <Button x:Name="BtnExclude" Grid.Column="4" Content="Не трогать" Style="{StaticResource BtnWarn}"
+                        Padding="12,6" ToolTip="Сайт открывается без VPN, но zapret его режет. Домен и IPv4 уйдут в исключения"/>
+                <Button x:Name="BtnSiteTest" Grid.Column="6" Content="Тест сайтов" Style="{StaticResource Btn}"
+                        Padding="12,6" ToolTip="Проверить URL разными стратегиями"/>
               </Grid>
             </Border>
-            <Button x:Name="BtnAddCustomHealth" Grid.Column="2" Content="Добавить" Style="{StaticResource BtnAccent}" Margin="0" Padding="10,5" Width="Auto"/>
-          </Grid>
-          <Grid Grid.Row="3" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="8"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Border Background="#1E1F22" CornerRadius="6" Padding="4" MinHeight="72">
-              <ListBox x:Name="LstCustomHealth" Background="Transparent" Height="72"/>
-            </Border>
-            <Button x:Name="BtnRemoveCustomHealth" Grid.Column="2" Content="Удалить" Style="{StaticResource BtnDanger}" Margin="0" Padding="10,5" Width="Auto" VerticalAlignment="Top"/>
-          </Grid>
-          <TextBlock Grid.Row="4" Text="Списки сайтов" FontSize="16" FontWeight="Bold" Foreground="#F2F3F5" Margin="0,0,0,8"/>
-          <Border Grid.Row="5" Background="#1E1F22" CornerRadius="6" Margin="0,0,0,8" Padding="0,1">
-            <ComboBox x:Name="CmbList" Margin="0" Background="#1E1F22" Foreground="#F2F3F5" BorderThickness="0"/>
-          </Border>
-          <DockPanel Grid.Row="6" Margin="0,0,0,8">
-            <CheckBox x:Name="ChkRestart" Content="Перезапускать после изменения" IsChecked="True" VerticalAlignment="Center"/>
-            <TextBlock x:Name="LblListHint" TextWrapping="Wrap" Foreground="#DCDDDE" FontSize="12" Margin="12,0,0,0"/>
-          </DockPanel>
-          <Grid Grid.Row="7" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="8"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Border Background="#1E1F22" CornerRadius="6">
-              <TextBox x:Name="TxtCheckHost" Background="Transparent" VerticalContentAlignment="Center" ToolTip="Проверка сайта через curl, как в тестах zapret"/>
-            </Border>
-            <Button x:Name="BtnCheckSite" Grid.Column="2" Content="Проверить сайт" Style="{StaticResource Btn}" Margin="0" Padding="10,5" Width="Auto"/>
-          </Grid>
-          <Border Grid.Row="8" Background="#2B2D31" CornerRadius="6" Padding="4" Margin="0,0,0,8">
-            <ListBox x:Name="LstSites" Background="Transparent"/>
-          </Border>
-          <DockPanel Grid.Row="9">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-              <Button x:Name="BtnRemove" Content="Удалить" Style="{StaticResource BtnDanger}" Margin="0,0,6,0" Padding="10,5" Width="Auto"/>
-              <Button x:Name="BtnFolder" Content="Папка lists" Style="{StaticResource Btn}" Margin="0" Padding="10,5" Width="Auto"/>
-            </StackPanel>
-            <TextBlock x:Name="LblCount" Text="" Foreground="#F2F3F5" VerticalAlignment="Center"/>
-          </DockPanel>
-        </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <Border x:Name="PnlOverlay" Grid.ColumnSpan="2" Visibility="Collapsed"
+              Background="{DynamicResource Scrim}" Panel.ZIndex="80">
+        <Border Width="340" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                CornerRadius="14" Padding="18">
+          <StackPanel>
+            <Grid Width="38" Height="38" HorizontalAlignment="Center" Margin="0,0,0,12">
+              <Border x:Name="OverlayBrandFallback" CornerRadius="11" Background="{DynamicResource LogoBg}">
+                <TextBlock Text="П" Foreground="{DynamicResource LogoFg}" FontWeight="Bold" FontSize="19"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <Image x:Name="ImgOverlayBrand" Stretch="Uniform" Visibility="Collapsed"/>
+            </Grid>
+            <TextBlock x:Name="LblOverlayTitle" Text="Подготовка zapret" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Fg}" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+            <TextBlock x:Name="LblOverlaySub" Text="Проверяю файлы..." TextWrapping="Wrap" TextAlignment="Center"
+                       Foreground="{DynamicResource MutedFg}" Margin="0,0,0,14"/>
+            <ProgressBar Height="5" Foreground="{DynamicResource Accent}" Background="{DynamicResource Hover}"
+                         x:Name="PrgOverlay" Minimum="0" Maximum="100" Value="0" BorderThickness="0"/>
+            <TextBlock x:Name="LblOverlayPct" Text="" Foreground="{DynamicResource MutedFg}"
+                       HorizontalAlignment="Center" FontSize="12" Margin="0,6,0,12"/>
+            <Button x:Name="BtnOverlayRetry" Content="Указать папку вручную" Style="{StaticResource Btn}"
+                    Visibility="Collapsed" HorizontalAlignment="Center" Width="230" Margin="0"/>
+            <Button x:Name="BtnOverlayCancel" Content="Остановить" Style="{StaticResource BtnDanger}"
+                    Visibility="Collapsed" HorizontalAlignment="Center" Width="230" Margin="0,7,0,0"/>
+          </StackPanel>
+        </Border>
       </Border>
     </Grid>
-    <Border Grid.Row="2" Background="#2B2D31" Padding="12,8">
-      <Grid>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,6">
-          <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-            <Button x:Name="BtnLatestReport" Content="Последний отчёт" Style="{StaticResource Btn}" Margin="0,0,6,0" Padding="8,4" Width="Auto"/>
-            <Button x:Name="BtnCopyLog" Content="Копировать" Style="{StaticResource Btn}" Margin="0,0,6,0" Padding="8,4" Width="Auto"/>
-            <Button x:Name="BtnClearLog" Content="Очистить" Style="{StaticResource Btn}" Margin="0" Padding="8,4" Width="Auto"/>
-          </StackPanel>
-          <TextBlock Text="ЛОГ" Foreground="#DCDDDE" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
-        </DockPanel>
-        <Border Grid.Row="1" Background="#1E1F22" CornerRadius="6" Padding="6">
-          <RichTextBox x:Name="LogBox" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
-                       Background="Transparent" Foreground="#DCDDDE" BorderThickness="0" FontFamily="Consolas" FontSize="12"
-                       AcceptsReturn="True"/>
-        </Border>
-      </Grid>
-    </Border>
-    </Grid>
-  </Grid>
+  </Border>
 </Window>
 '@
+
+
+
+$xamlSettings = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройки" Width="600" Height="470" MinWidth="540" MinHeight="400"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="CanResize"
+        ShowInTaskbar="False" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}"
+        FontFamily="Segoe UI" FontSize="13">
+  <Window.Resources>
+    <!-- common styles -->
+  </Window.Resources>
+  <Border BorderBrush="{DynamicResource Border}" BorderThickness="1">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="50"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <Border Grid.Row="0" Background="{DynamicResource Bg}"
+              BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+        <DockPanel Margin="14,0,8,0" LastChildFill="True">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="BtnMinimizeSettings" Style="{StaticResource WindowButton}" ToolTip="Свернуть"
+                    AutomationProperties.Name="Свернуть настройки">
+              <Path Style="{StaticResource IconPath}" Width="13" Height="13" Data="M5 12 H19"/>
+            </Button>
+            <Button x:Name="BtnMaximizeSettings" Style="{StaticResource WindowButton}" ToolTip="Развернуть"
+                    AutomationProperties.Name="Развернуть настройки">
+              <Path Style="{StaticResource IconPath}" Width="12" Height="12" Data="M6 6 H18 V18 H6 Z"/>
+            </Button>
+            <Button x:Name="BtnCloseSettings" Style="{StaticResource WindowButton}" ToolTip="Закрыть настройки"
+                    Foreground="{DynamicResource Danger}" AutomationProperties.Name="Закрыть настройки">
+              <Path Style="{StaticResource IconPath}" Width="13" Height="13" Data="M6 6 L18 18 M18 6 L6 18"/>
+            </Button>
+          </StackPanel>
+          <Border x:Name="DragSettings" Background="Transparent">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Image x:Name="ImgSettingsBrand" Width="22" Height="22" Margin="0,0,8,0" Stretch="Uniform" Visibility="Collapsed"/>
+              <TextBlock Text="Настройки" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Fg}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+        </DockPanel>
+      </Border>
+
+      <TabControl x:Name="SettingsTabs" Grid.Row="1" Margin="16,12,16,14" Background="Transparent" BorderThickness="0">
+        <TabControl.Template>
+          <ControlTemplate TargetType="TabControl">
+            <Grid KeyboardNavigation.TabNavigation="Local">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <TabPanel IsItemsHost="True" Margin="0,0,0,10"/>
+              <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent"/>
+            </Grid>
+          </ControlTemplate>
+        </TabControl.Template>
+
+        <TabItem x:Name="TabService" Header="_Служба">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                <StackPanel>
+                  <Label Content="_Папка Flowseal" Target="{Binding ElementName=TxtPath}" FontWeight="SemiBold"
+                         FontSize="13" Padding="0" Margin="0,0,0,6"/>
+                  <DockPanel>
+                    <Button x:Name="BtnScan" DockPanel.Dock="Right" Content="Сканировать" Style="{StaticResource Btn}"
+                            Visibility="Collapsed" Margin="7,0,0,0"/>
+                    <Button x:Name="BtnBrowse" DockPanel.Dock="Right" Content="Обзор…" Style="{StaticResource Btn}"
+                            Margin="7,0,0,0"/>
+                    <Border Style="{StaticResource Field}">
+                      <TextBox x:Name="TxtPath" Background="Transparent" VerticalContentAlignment="Center"
+                               AutomationProperties.Name="Папка Flowseal"/>
+                    </Border>
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,6">
+                    <TextBlock x:Name="LblStrategies" DockPanel.Dock="Right" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    <Label Content="С_тратегия" Target="{Binding ElementName=CmbStrategy}" FontWeight="SemiBold"
+                           FontSize="13" Padding="0"/>
+                  </DockPanel>
+                  <ComboBox x:Name="CmbStrategy" Margin="0,0,0,8" AutomationProperties.Name="Стратегия"/>
+                  <WrapPanel>
+                    <Button x:Name="BtnInstallService" Content="Включить выбранную" Style="{StaticResource BtnAccent}"
+                            Margin="0,0,7,7"/>
+                    <Button x:Name="BtnAutoBest" Content="Подобрать лучшую и включить" Style="{StaticResource Btn}"
+                            Foreground="{DynamicResource AccentText}" Margin="0,0,7,7"
+                            ToolTip="Проверить доступные стратегии и запустить лучшую"/>
+                  </WrapPanel>
+                  <TextBlock x:Name="LblMode" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                  <WrapPanel>
+                    <Button x:Name="BtnRestart" Content="Перезапустить" Style="{StaticResource Btn}" Margin="0,0,7,0"/>
+                    <Button x:Name="BtnRemoveService" Content="Выключить" Style="{StaticResource BtnDanger}"/>
+                    <Button x:Name="BtnTestCurrent" Content="Тест текущей" Visibility="Collapsed"/>
+                    <Button x:Name="BtnTestAll" Content="Тест всех" Visibility="Collapsed"/>
+                    <Button x:Name="BtnCancelTest" Content="Стоп теста" IsEnabled="False" Visibility="Collapsed"/>
+                    <Button x:Name="BtnSiteTestSettings" Content="Тест сайтов" Visibility="Collapsed"/>
+                    <Button x:Name="BtnOfficialTest" Content="Консольный тест" Visibility="Collapsed"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+
+              <Border x:Name="PnlExtraSettings" Padding="0" Margin="0,8,0,0" Visibility="Collapsed">
+                <Grid>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                  </Grid.RowDefinitions>
+                  <TextBlock Grid.Row="4" Text="Списки сайтов" Style="{StaticResource SectionTitle}" Margin="0,0,0,7"/>
+                  <Border Grid.Row="5" Style="{StaticResource Field}" Margin="0,0,0,7">
+                    <ComboBox x:Name="CmbList" Margin="0" Background="Transparent"/>
+                  </Border>
+                  <DockPanel Grid.Row="6" Margin="0,0,0,7">
+                    <CheckBox x:Name="ChkRestart" Content="Перезапускать после изменения" IsChecked="True" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="LblListHint" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="10,0,0,0"/>
+                  </DockPanel>
+                  <Grid Grid.Row="7" Margin="0,0,0,7">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="7"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Field}">
+                      <TextBox x:Name="TxtCheckHost" Background="Transparent" VerticalContentAlignment="Center"
+                               ToolTip="Проверка сайта через curl, как в тестах zapret"/>
+                    </Border>
+                    <Button x:Name="BtnCheckSite" Grid.Column="2" Content="Проверить сайт" Style="{StaticResource Btn}"
+                            Margin="0" Padding="11,5"/>
+                  </Grid>
+                  <Border Grid.Row="8" Style="{StaticResource Field}" Padding="4" Margin="0,0,0,7">
+                    <ListBox x:Name="LstSites" Background="Transparent"/>
+                  </Border>
+                  <DockPanel Grid.Row="9">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                      <Button x:Name="BtnRemove" Content="Удалить" Style="{StaticResource BtnDanger}" Margin="0,0,7,0" Padding="11,5"/>
+                      <Button x:Name="BtnFolder" Content="Папка lists" Style="{StaticResource Btn}" Margin="0" Padding="11,5"/>
+                    </StackPanel>
+                    <TextBlock x:Name="LblCount" Text="" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+
+        <TabItem x:Name="TabHealth" Header="_Проверка адресов">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="14,10">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="мин" Style="{StaticResource Muted}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                <Border DockPanel.Dock="Right" Style="{StaticResource Field}" Width="52">
+                  <TextBox x:Name="TxtHealthInterval" Text="1" Padding="4,2" HorizontalContentAlignment="Center"
+                           VerticalContentAlignment="Center" AutomationProperties.Name="Интервал автопроверки в минутах"/>
+                </Border>
+                <Label Content="_Интервал автопроверки" Target="{Binding ElementName=TxtHealthInterval}"
+                       Padding="0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13"/>
+              </DockPanel>
+            </Border>
+            <Border Grid.Row="1" Style="{StaticResource Card}">
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Label Content="_Мои адреса" Target="{Binding ElementName=TxtCustomHealth}" FontWeight="SemiBold"
+                       FontSize="13" Padding="0" Margin="0,0,0,6"/>
+                <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                  <Button x:Name="BtnAddCustomHealth" DockPanel.Dock="Right" Content="Добавить" Style="{StaticResource BtnAccent}"
+                          Margin="7,0,0,0"/>
+                  <Border Style="{StaticResource Field}">
+                    <Grid>
+                      <TextBlock x:Name="TxtCustomHealthHint" Text="example.com" Style="{StaticResource Muted}"
+                                 VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                      <TextBox x:Name="TxtCustomHealth" Background="Transparent" VerticalContentAlignment="Center"
+                               AutomationProperties.Name="Адрес сайта для проверки"/>
+                    </Grid>
+                  </Border>
+                </DockPanel>
+                <Grid Grid.Row="2">
+                  <Border Style="{StaticResource Field}" Padding="4">
+                    <ListBox x:Name="LstCustomHealth" AutomationProperties.Name="Мои адреса"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                  </Border>
+                  <TextBlock Text="Добавленные адреса появятся в главном окне." Margin="10,9" TextWrapping="Wrap" IsHitTestVisible="False">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ElementName=LstCustomHealth, Path=HasItems}" Value="False">
+                            <Setter Property="Visibility" Value="Visible"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </Grid>
+                <Button Grid.Row="3" x:Name="BtnRemoveCustomHealth" HorizontalAlignment="Right" Margin="0,8,0,0" IsEnabled="False"
+                        Content="Удалить выбранный адрес" Style="{StaticResource BtnDanger}"/>
+              </Grid>
+            </Border>
+          </Grid>
+        </TabItem>
+
+        <TabItem x:Name="TabLog" Header="_Журнал">
+          <Border Style="{StaticResource Card}">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                  <Button x:Name="BtnLatestReport" Content="Последний отчёт" Style="{StaticResource Btn}" Margin="0,0,7,0" Padding="10,5"/>
+                  <Button x:Name="BtnCopyLog" Content="Копировать журнал" Style="{StaticResource Btn}" Margin="0,0,7,0" Padding="10,5"/>
+                  <Button x:Name="BtnClearLog" Content="Очистить" Style="{StaticResource Btn}" Margin="0" Padding="10,5"/>
+                </StackPanel>
+                <TextBlock Text="Журнал работы" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <Border Grid.Row="1" Style="{StaticResource Field}" Padding="6">
+                <RichTextBox x:Name="LogBox" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                             Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="12"
+                             AcceptsReturn="True" AutomationProperties.Name="Журнал работы"/>
+              </Border>
+            </Grid>
+          </Border>
+        </TabItem>
+      </TabControl>
+    </Grid>
+  </Border>
+</Window>
+'@
+
+
 
 $xamlSiteTest = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Тест сайтов"
-        Width="720" Height="640" MinWidth="640" MinHeight="520"
+        Width="620" Height="520" MinWidth="560" MinHeight="440"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None" ResizeMode="CanResize"
         AllowsTransparency="False" BorderThickness="0"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        Background="#1E1F22"
+        Background="{DynamicResource Bg}"
         FontFamily="Segoe UI" FontSize="13"
-        Foreground="#DBDEE1"
+        Foreground="{DynamicResource Fg}"
         ShowInTaskbar="True">
   <Window.Resources>
-    <Style TargetType="TextBox">
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="Foreground" Value="#F2F3F5"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="10,8"/>
-      <Setter Property="CaretBrush" Value="#F2F3F5"/>
-    </Style>
-    <Style TargetType="ProgressBar">
-      <Setter Property="Height" Value="8"/>
-      <Setter Property="Foreground" Value="#5865F2"/>
-      <Setter Property="Background" Value="#1E1F22"/>
-      <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-    <ControlTemplate x:Key="BtnTpl" TargetType="Button">
-      <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
-        </Trigger>
-        <Trigger Property="IsPressed" Value="True">
-          <Setter TargetName="bd" Property="Opacity" Value="0.76"/>
-        </Trigger>
-        <Trigger Property="IsEnabled" Value="False">
-          <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
-        </Trigger>
-      </ControlTemplate.Triggers>
-    </ControlTemplate>
-    <ControlTemplate x:Key="BtnTplSquare" TargetType="Button">
-      <Grid x:Name="root" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Grid>
-    </ControlTemplate>
-    <Style x:Key="Btn" TargetType="Button">
-      <Setter Property="Foreground" Value="#DBDEE1"/>
-      <Setter Property="Background" Value="#4E5058"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="12,9"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Template" Value="{StaticResource BtnTpl}"/>
-    </Style>
-    <Style x:Key="BtnAccent" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#248046"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-    <Style x:Key="BtnBlurple" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#5865F2"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
-    <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource Btn}">
-      <Setter Property="Background" Value="#DA373C"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-    </Style>
+    <!-- common styles -->
   </Window.Resources>
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="34"/>
-      <RowDefinition Height="*"/>
-    </Grid.RowDefinitions>
-    <Border Grid.Row="0" Background="#202225" Padding="0" SnapsToDevicePixels="True">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="46"/>
-          <ColumnDefinition Width="46"/>
-        </Grid.ColumnDefinitions>
-        <Border x:Name="DragSiteTest" Background="Transparent" Padding="12,0">
-          <TextBlock Text="ТЕСТ САЙТОВ" Foreground="#DCDDDE" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-        </Border>
-        <Button Grid.Column="1" x:Name="BtnMinimizeSiteTest" Content="—" Style="{StaticResource Btn}" Width="Auto" Height="34" Margin="0" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#202225" FontSize="16"/>
-        <Button Grid.Column="2" x:Name="BtnCloseSiteTest" Content="×" Style="{StaticResource Btn}" Template="{StaticResource BtnTplSquare}" Width="Auto" Height="34" Margin="0" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#B83A3A" Foreground="White" FontSize="17"/>
-      </Grid>
-    </Border>
-    <Grid Grid.Row="1" Margin="16">
+  <Border BorderBrush="{DynamicResource Border}" BorderThickness="1">
+    <Grid>
       <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="120"/>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="50"/>
         <RowDefinition Height="*"/>
-        <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-      <TextBlock TextWrapping="Wrap" Foreground="#B5BAC1" Margin="0,0,0,10"
-                 Text="Введите URL или домены — по одному в строке. Программа прогонит все стратегии и покажет, на какой сайт открывается. Домены попадут в list-general-user.txt, иначе обход их не увидит."/>
-      <Border Grid.Row="1" Background="#2B2D31" CornerRadius="8" Padding="8">
-        <Grid>
-          <TextBlock x:Name="TxtSiteUrlsHint" Text="instagram.com&#x0a;https://x.com" Foreground="#6D6F78" Margin="10,8,0,0" IsHitTestVisible="False"/>
-          <TextBox x:Name="TxtSiteUrls" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                   Background="Transparent" VerticalContentAlignment="Top"/>
-        </Grid>
+
+      <Border Grid.Row="0" Background="{DynamicResource Bg}"
+              BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+        <DockPanel Margin="14,0,8,0" LastChildFill="True">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="BtnMinimizeSiteTest" Style="{StaticResource WindowButton}" ToolTip="Свернуть"
+                    AutomationProperties.Name="Свернуть">
+              <Path Style="{StaticResource IconPath}" Width="13" Height="13" Data="M5 12 H19"/>
+            </Button>
+            <Button x:Name="BtnMaximizeSiteTest" Style="{StaticResource WindowButton}" ToolTip="Развернуть"
+                    AutomationProperties.Name="Развернуть">
+              <Path Style="{StaticResource IconPath}" Width="12" Height="12" Data="M6 6 H18 V18 H6 Z"/>
+            </Button>
+            <Button x:Name="BtnCloseSiteTest" Style="{StaticResource WindowButton}" ToolTip="Закрыть"
+                    Foreground="{DynamicResource Danger}" AutomationProperties.Name="Закрыть">
+              <Path Style="{StaticResource IconPath}" Width="13" Height="13" Data="M6 6 L18 18 M18 6 L6 18"/>
+            </Button>
+          </StackPanel>
+          <Border x:Name="DragSiteTest" Background="Transparent">
+            <TextBlock Text="Тест сайтов" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Fg}" VerticalAlignment="Center"/>
+          </Border>
+        </DockPanel>
       </Border>
-      <TextBlock x:Name="LblSiteTestStatus" Grid.Row="2" Text="Введите сайты и нажмите «Начать тест»" Foreground="#DCDDDE" Margin="0,10,0,6"/>
-      <ProgressBar x:Name="PrgSiteTest" Grid.Row="3" Minimum="0" Maximum="100" Value="0" Margin="0,0,0,10"/>
-      <Border Grid.Row="4" Background="#2B2D31" CornerRadius="8" Padding="8" Margin="0,0,0,12">
-        <RichTextBox x:Name="SiteTestLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
-                     Background="Transparent" Foreground="#DCDDDE" BorderThickness="0" FontFamily="Consolas" FontSize="12"
-                     AcceptsReturn="True"/>
-      </Border>
-      <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
-        <Button x:Name="BtnSiteTestApplyBest" Content="Поставить лучшую службой" Style="{StaticResource BtnAccent}" Margin="0,0,8,0" Padding="14,8" IsEnabled="False"/>
-        <Button x:Name="BtnSiteTestStop" Content="Стоп" Style="{StaticResource BtnDanger}" Margin="0,0,8,0" Padding="14,8" IsEnabled="False"/>
-        <Button x:Name="BtnSiteTestStart" Content="Начать тест" Style="{StaticResource BtnBlurple}" Margin="0" Padding="16,8"/>
-      </StackPanel>
+
+      <Grid Grid.Row="1" Margin="16,12,16,14">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="96"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="1,0,0,7"
+                   Text="Введите URL или домены — по одному в строке. Программа прогонит все стратегии и покажет, на какой сайт открывается. Домены попадут в list-general-user.txt, иначе обход их не увидит."/>
+        <Border Grid.Row="1" Style="{StaticResource Field}" Padding="4">
+          <Grid>
+            <TextBlock x:Name="TxtSiteUrlsHint" Text="instagram.com&#x0a;https://x.com" Foreground="{DynamicResource MutedFg}"
+                       Margin="10,8,0,0" IsHitTestVisible="False"/>
+            <TextBox x:Name="TxtSiteUrls" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     Background="Transparent" VerticalContentAlignment="Top" AutomationProperties.Name="Сайты для теста"/>
+          </Grid>
+        </Border>
+        <TextBlock x:Name="LblSiteTestStatus" Grid.Row="2" Text="Введите сайты и нажмите «Начать тест»"
+                   Foreground="{DynamicResource Fg}" Margin="1,10,0,7"/>
+        <ProgressBar x:Name="PrgSiteTest" Grid.Row="3" Minimum="0" Maximum="100" Value="0" Height="5" Margin="0,0,0,10"
+                     Foreground="{DynamicResource Accent}" Background="{DynamicResource Hover}" BorderThickness="0"/>
+        <Border Grid.Row="4" Style="{StaticResource Card}" Padding="6" Margin="0,0,0,10">
+          <RichTextBox x:Name="SiteTestLog" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                       Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="12"
+                       AcceptsReturn="True" AutomationProperties.Name="Результат теста"/>
+        </Border>
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="BtnSiteTestApplyBest" Content="Поставить лучшую службой" Style="{StaticResource BtnAccent}" Margin="0,0,7,0" IsEnabled="False"/>
+          <Button x:Name="BtnSiteTestStop" Content="Стоп" Style="{StaticResource BtnDanger}" Margin="0,0,7,0" IsEnabled="False"/>
+          <Button x:Name="BtnSiteTestStart" Content="Начать тест" Style="{StaticResource BtnAccent}" Padding="14,6"/>
+        </StackPanel>
+      </Grid>
     </Grid>
-  </Grid>
+  </Border>
 </Window>
 '@
 
+
+
 try {
-    $window = [ZapretUiHost]::LoadMain($xaml)
-    $script:SettingsWindow = [ZapretUiHost]::LoadSettings($xamlSettings)
-    $script:SiteTestWindow = [ZapretUiHost]::LoadSiteTest($xamlSiteTest)
+    $window = [ZapretUiHost]::LoadMain($xaml.Replace('<!-- common styles -->', $xamlCommon))
+    $script:SettingsWindow = [ZapretUiHost]::LoadSettings($xamlSettings.Replace('<!-- common styles -->', $xamlCommon))
+    $script:SiteTestWindow = [ZapretUiHost]::LoadSiteTest($xamlSiteTest.Replace('<!-- common styles -->', $xamlCommon))
 } catch {
-    $buildDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message "Не удалось построить окно:`n$($_.Exception.Message)"
+    $buildDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message "Не удалось построить окно:`n$($_.Exception.Message)"
     exit 1
 }
 
@@ -5478,14 +6007,15 @@ function Bind-GuiNames {
     }
 }
 Bind-GuiNames $window @(
-    'DragMain','BtnMinimizeMain','BtnCloseMain',
+    'DragMain','BtnMinimizeMain','BtnMaximizeMain','BtnCloseMain','BtnThemeLight','BtnThemeDark',
     'BtnSettings','BtnAbout','BtnBugReport','BtnStart','BtnStop','DotStatus','LblStatus','LblGuiVersion','LblZapretVer','PnlUpdate','LblUpdate','BtnRelease',
-    'ImgSettingsGear','TxtSettingsGearFallback','ImgBrand','BrandFallback','ImgAbout','TxtAboutFallback','ImgBug','TxtBugFallback','ImgDiscordMark','DotDiscord','ImgYoutubeMark','DotYoutube','ImgOverlayBrand','OverlayBrandFallback',
+    'ImgBrand','BrandFallback','ImgDiscordMark','DotDiscord','ImgYoutubeMark','DotYoutube','ImgOverlayBrand','OverlayBrandFallback','BtnRefreshHealth',
     'CardDiscord','CardYoutube','CardCustom','ColHealthCustomGap','ColHealthCustom','PnlDiscord','PnlYoutube','PnlCustom','LblDiscordSummary','LblYoutubeSummary','LblCustomSummary','TxtHost','TxtHostHint','BtnAdd','BtnExclude','BtnSiteTest',
     'PnlOverlay','LblOverlayTitle','LblOverlaySub','PrgOverlay','LblOverlayPct','BtnOverlayRetry','BtnOverlayCancel','PnlSiteBar'
 )
 Bind-GuiNames $script:SettingsWindow @(
-    'DragSettings','BtnMinimizeSettings','BtnCloseSettings',
+    'DragSettings','BtnMinimizeSettings','BtnMaximizeSettings','BtnCloseSettings',
+    'ImgSettingsBrand','SettingsTabs','TabService','TabHealth','TabLog',
     'TxtPath','BtnBrowse','BtnScan','CmbStrategy','BtnRestart','BtnInstallService','BtnRemoveService','PnlExtraSettings',
     'BtnAutoBest','BtnTestCurrent','BtnTestAll','BtnCancelTest','BtnSiteTestSettings','BtnOfficialTest','LblStrategies','LblMode',
     'TxtHealthInterval','TxtCustomHealth','TxtCustomHealthHint','BtnAddCustomHealth','LstCustomHealth','BtnRemoveCustomHealth',
@@ -5493,29 +6023,26 @@ Bind-GuiNames $script:SettingsWindow @(
     'BtnLatestReport','BtnCopyLog','BtnClearLog','LogBox'
 )
 Bind-GuiNames $script:SiteTestWindow @(
-    'DragSiteTest','BtnMinimizeSiteTest','BtnCloseSiteTest',
+    'DragSiteTest','BtnMinimizeSiteTest','BtnMaximizeSiteTest','BtnCloseSiteTest',
     'TxtSiteUrls','TxtSiteUrlsHint','LblSiteTestStatus','PrgSiteTest','SiteTestLog',
     'BtnSiteTestStart','BtnSiteTestStop','BtnSiteTestApplyBest'
 )
-$window.Title = "ZAPRET  $($script:GuiVersion)"
-if ($script:SettingsWindow) { $script:SettingsWindow.Title = "Настройки · GUI $($script:GuiVersion)" }
+$script:MainWindow = $window
+$window.Title = "ПРОРЫВ  $($script:GuiVersion)"
+$script:SettingsWindow.Title = "Настройки · GUI $($script:GuiVersion)"
 if ($script:LblGuiVersion) { $script:LblGuiVersion.Text = "GUI $($script:GuiVersion)" }
 function Get-UiIconImage {
     param([string]$Name)
     $fileName = switch ($Name) {
-        'Brand' { 'brand.png' }
-        'Gear' { 'gear.png' }
-        'Info' { 'info.png' }
-        'Puzzle' { 'puzzle.png' }
+        'Brand' { 'brand-v3.png' }
+        'Signal' { 'signal-v2.png' }
         'Discord' { 'discord.png' }
         'Youtube' { 'youtube.png' }
         default { return $null }
     }
     $embedded = switch ($Name) {
         'Brand' { [string]$script:EmbeddedUiIconBrand }
-        'Gear' { [string]$script:EmbeddedUiIconGear }
-        'Info' { [string]$script:EmbeddedUiIconInfo }
-        'Puzzle' { [string]$script:EmbeddedUiIconPuzzle }
+        'Signal' { [string]$script:EmbeddedUiIconSignal }
         'Discord' { [string]$script:EmbeddedUiIconDiscord }
         'Youtube' { [string]$script:EmbeddedUiIconYoutube }
         default { '' }
@@ -5554,25 +6081,24 @@ function Set-UiIcon {
 
 function Apply-UiIcons {
     $brand = Set-UiIcon $script:ImgBrand 'Brand' $script:BrandFallback
-    $gear = Set-UiIcon $script:ImgSettingsGear 'Gear' $script:TxtSettingsGearFallback
-    $about = Set-UiIcon $script:ImgAbout 'Info' $script:TxtAboutFallback
-    $bug = Set-UiIcon $script:ImgBug 'Puzzle' $script:TxtBugFallback
-    $discord = Set-UiIcon $script:ImgDiscordMark 'Discord' $script:DotDiscord
-    $youtube = Set-UiIcon $script:ImgYoutubeMark 'Youtube' $script:DotYoutube
-    $overlay = Set-UiIcon $script:ImgOverlayBrand 'Brand' $script:OverlayBrandFallback
-    $windowIcon = $brand
-    if (-not $windowIcon) { $windowIcon = $gear }
-    if ($windowIcon) {
-        if ($window) { $window.Icon = $windowIcon }
-        if ($script:SettingsWindow) { $script:SettingsWindow.Icon = $windowIcon }
-        if ($script:SiteTestWindow) { $script:SiteTestWindow.Icon = $windowIcon }
+    [void](Set-UiIcon $script:ImgDiscordMark 'Discord' $script:DotDiscord)
+    [void](Set-UiIcon $script:ImgYoutubeMark 'Youtube' $script:DotYoutube)
+    if ($brand) {
+        $script:ImgSettingsBrand.Source = $brand
+        $script:ImgSettingsBrand.Visibility = 'Visible'
+        $script:ImgOverlayBrand.Source = $brand
+        $script:ImgOverlayBrand.Visibility = 'Visible'
+        $script:OverlayBrandFallback.Visibility = 'Collapsed'
+        if ($window) { $window.Icon = $brand }
+        if ($script:SettingsWindow) { $script:SettingsWindow.Icon = $brand }
+        if ($script:SiteTestWindow) { $script:SiteTestWindow.Icon = $brand }
     }
     Set-TrayGearIcon
 }
 
 function Set-TrayGearIcon {
     if (-not $script:TrayIcon) { return }
-    $icoPath = Join-Path $script:AppDir 'assets\ui\tray-gear.ico'
+    $icoPath = Join-Path $script:AppDir 'assets\ui\tray-rocket.ico'
     $loaded = $null
     if (Test-Path -LiteralPath $icoPath -PathType Leaf) {
         $loaded = [System.Drawing.Icon]::new($icoPath)
@@ -5586,44 +6112,26 @@ function Set-TrayGearIcon {
     if ($loaded) { $script:TrayIcon.Icon = $loaded }
 }
 
-function Get-SettingsGearImage {
-    $filePath = Join-Path $script:AppDir 'settings-gear.png'
-    $hasFile = Test-Path -LiteralPath $filePath -PathType Leaf
-    $raw = [string]$script:EmbeddedSettingsGearPngBase64
-    $hasEmbed = -not [string]::IsNullOrWhiteSpace($raw)
-    if (-not $hasFile -and -not $hasEmbed) { return $null }
-    $stream = $null
-    try {
-        $settingsIcon = [Windows.Media.Imaging.BitmapImage]::new()
-        $settingsIcon.BeginInit()
-        $settingsIcon.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
-        if ($hasFile) {
-            $settingsIcon.UriSource = [Uri]::new($filePath, [UriKind]::Absolute)
-        } else {
-            $stream = [IO.MemoryStream]::new([Convert]::FromBase64String($raw))
-            $settingsIcon.StreamSource = $stream
-        }
-        $settingsIcon.EndInit()
-        $settingsIcon.Freeze()
-        return $settingsIcon
-    } finally {
-        if ($stream) { $stream.Dispose() }
-    }
-}
-try {
-    $settingsIcon = Get-SettingsGearImage
-    if ($settingsIcon) {
-        if ($script:ImgSettingsGear) {
-            $script:ImgSettingsGear.Source = $settingsIcon
-            $script:ImgSettingsGear.Visibility = 'Visible'
-            if ($script:TxtSettingsGearFallback) { $script:TxtSettingsGearFallback.Visibility = 'Collapsed' }
-        }
-    }
-} catch {
-    Add-Log "Значок настроек не загружен: $($_.Exception.Message)" '#E8C36A'
-}
 Initialize-TrayIcon
 try { Apply-UiIcons } catch { Add-Log "Значки интерфейса не загружены: $($_.Exception.Message)" '#E8C36A' }
+
+$initialTheme = 'light'
+try {
+    $themeCfg = Get-Settings
+    if ($themeCfg -and $themeCfg.Theme) {
+        $themeCandidate = [string]$themeCfg.Theme
+        if ($script:UiThemes.ContainsKey($themeCandidate)) { $initialTheme = $themeCandidate }
+    } elseif ($script:SettingsBag -and $script:SettingsBag.Contains('Theme')) {
+        $themeCandidate = [string]$script:SettingsBag['Theme']
+        if ($script:UiThemes.ContainsKey($themeCandidate)) { $initialTheme = $themeCandidate }
+    }
+} catch { }
+try { Set-UiTheme -Name $initialTheme -Persist $false -Refresh $false } catch { }
+if ($script:BtnThemeLight) { $script:BtnThemeLight.Add_Click({ Set-UiTheme -Name 'light' }) }
+if ($script:BtnThemeDark) { $script:BtnThemeDark.Add_Click({ Set-UiTheme -Name 'dark' }) }
+if ($script:BtnMaximizeMain) { $script:BtnMaximizeMain.Add_Click({ $windowAction = [ZapretUiHost]::ToggleMaximizeMain() }) }
+if ($script:BtnMaximizeSettings) { $script:BtnMaximizeSettings.Add_Click({ $windowAction = [ZapretUiHost]::ToggleMaximizeSettings() }) }
+if ($script:BtnMaximizeSiteTest) { $script:BtnMaximizeSiteTest.Add_Click({ $windowAction = [ZapretUiHost]::ToggleMaximizeSiteTest() }) }
 $script:AllowSettingsClose = $false
 $script:AllowSiteTestClose = $false
 $script:SettingsWindow.Add_Closing({
@@ -5650,6 +6158,7 @@ $script:HealthBusy = $false
 $script:HealthResults = [System.Collections.Generic.List[object]]::new()
 
 function Show-SettingsWindow {
+    try { Set-UiTheme -Name $script:UiThemeName -Persist $false -Refresh $false } catch { }
     $shownSettings = [ZapretUiHost]::ShowSettings()
 }
 
@@ -5663,7 +6172,7 @@ function Invoke-Browse {
         if (-not $script:FirstRunCompleted) { Show-FirstRunStrategyOffer }
     } catch {
         Add-Log $_.Exception.Message '#FF8A8A'
-        $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 }
 
@@ -5715,14 +6224,13 @@ if ($script:BtnAbout) {
 if ($script:BtnBugReport) {
     $script:BtnBugReport.Add_Click({ Send-BugReport })
 }
-if ($script:CardDiscord) {
-    $script:CardDiscord.Add_MouseLeftButtonUp({ Start-LiveHealthCheck -Force })
+if ($script:BtnRefreshHealth) {
+    $script:BtnRefreshHealth.Add_Click({ Start-LiveHealthCheck -Force })
 }
-if ($script:CardYoutube) {
-    $script:CardYoutube.Add_MouseLeftButtonUp({ Start-LiveHealthCheck -Force })
-}
-if ($script:CardCustom) {
-    $script:CardCustom.Add_MouseLeftButtonUp({ Start-LiveHealthCheck -Force })
+if ($script:LstCustomHealth -and $script:BtnRemoveCustomHealth) {
+    $script:LstCustomHealth.Add_SelectionChanged({
+        $script:BtnRemoveCustomHealth.IsEnabled = $null -ne $script:LstCustomHealth.SelectedItem
+    })
 }
 $script:BtnBrowse.Add_Click({ Invoke-Browse })
 $script:BtnScan.Add_Click({
@@ -5731,7 +6239,7 @@ $script:BtnScan.Add_Click({
         Set-ZapretRoot $p
     } catch {
         Add-Log $_.Exception.Message '#FF8A8A'
-        $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 })
 $script:TxtPath.Add_KeyDown({
@@ -5801,7 +6309,7 @@ $script:BtnAdd.Add_Click({
         if ($added) { Show-SiteTestWindow -Seed @($added) }
     } catch {
         Add-Log $_.Exception.Message '#FF8A8A'
-        $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 })
 if ($script:BtnExclude) {
@@ -5867,7 +6375,7 @@ $script:TxtHost.Add_KeyDown({
             if ($added) { Show-SiteTestWindow -Seed @($added) }
         } catch {
             Add-Log $_.Exception.Message '#FF8A8A'
-            $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+            $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
         }
     }
 })
@@ -5891,7 +6399,7 @@ $script:BtnStart.Add_Click({
         Refresh-Status
     } catch {
         Add-Log $_.Exception.Message '#FF8A8A'
-        $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 })
 $script:BtnStop.Add_Click({
@@ -5914,7 +6422,7 @@ $script:BtnRestart.Add_Click({
         Start-LiveHealthCheck -Force
     } catch {
         Add-Log $_.Exception.Message '#FF8A8A'
-        $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 })
 $script:BtnRemoveService.Add_Click({
@@ -5946,7 +6454,7 @@ $script:BtnInstallService.Add_Click({
     if (-not $name) { Add-Log 'Сначала выберите стратегию' '#F0B232'; return }
     try { Start-ZapretServiceInstall -StrategyName $name } catch {
         Add-Log $_.Exception.Message '#F23F42'
-        $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 })
 $script:BtnCancelTest.Add_Click({
@@ -5973,7 +6481,7 @@ $script:BtnCheckSite.Add_Click({
         if (-not $state.Running) { Add-Log 'zapret сейчас не запущен — это проверка без обхода' '#E8C36A' }
     } catch {
         Add-Log $_.Exception.Message '#FF8A8A'
-        $warnDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message $_.Exception.Message
+        $warnDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message $_.Exception.Message
     }
 })
 $script:BtnOfficialTest.Add_Click({
@@ -6019,6 +6527,50 @@ if ($script:BtnOverlayRetry) {
     })
 }
 
+function Get-ContrastRatio {
+    param([string]$Hex1, [string]$Hex2)
+    $lum = {
+        param([string]$hex)
+        $h = $hex.TrimStart('#')
+        $vals = @()
+        foreach ($i in 0, 2, 4) {
+            $c = [Convert]::ToInt32($h.Substring($i, 2), 16) / 255.0
+            if ($c -le 0.03928) { $vals += ($c / 12.92) } else { $vals += [Math]::Pow((($c + 0.055) / 1.055), 2.4) }
+        }
+        return (0.2126 * $vals[0] + 0.7152 * $vals[1] + 0.0722 * $vals[2])
+    }
+    $l1 = & $lum $Hex1
+    $l2 = & $lum $Hex2
+    $hi = [Math]::Max($l1, $l2)
+    $lo = [Math]::Min($l1, $l2)
+    return [Math]::Round((($hi + 0.05) / ($lo + 0.05)), 2)
+}
+
+function Test-ThemeContrast {
+    param([string]$ThemeName)
+    $fails = [System.Collections.Generic.List[string]]::new()
+    Set-UiTheme -Name $ThemeName -Persist $false -Refresh $false
+    $pairs = @(
+        @{ Fg = 'Fg'; Bg = 'Bg'; Min = 4.5 },
+        @{ Fg = 'Fg'; Bg = 'CardBg'; Min = 4.5 },
+        @{ Fg = 'Fg'; Bg = 'Sidebar'; Min = 4.5 },
+        @{ Fg = 'Fg'; Bg = 'FieldBg'; Min = 4.5 },
+        @{ Fg = 'MutedFg'; Bg = 'Bg'; Min = 4.5 },
+        @{ Fg = 'MutedFg'; Bg = 'CardBg'; Min = 4.5 },
+        @{ Fg = 'AccentFg'; Bg = 'Accent'; Min = 4.5 },
+        @{ Fg = 'AccentText'; Bg = 'CardBg'; Min = 4.5 },
+        @{ Fg = 'DangerFg'; Bg = 'DangerBg'; Min = 4.5 },
+        @{ Fg = 'WarnFg'; Bg = 'WarnBg'; Min = 4.5 }
+    )
+    foreach ($pair in $pairs) {
+        $fg = Get-UiColor $pair.Fg $ThemeName
+        $bg = Get-UiColor $pair.Bg $ThemeName
+        $ratio = Get-ContrastRatio $fg $bg
+        if ($ratio -lt $pair.Min) { $fails.Add("$ThemeName $($pair.Fg)/$($pair.Bg)=$ratio") }
+    }
+    return $fails
+}
+
 function Invoke-UiProbe {
     $fails = [System.Collections.Generic.List[string]]::new()
     if (-not $script:PnlSiteBar -or $script:PnlSiteBar.Visibility -ne 'Collapsed') { $fails.Add('site bar') }
@@ -6031,12 +6583,49 @@ function Invoke-UiProbe {
     if (-not $script:BtnOverlayCancel) { $fails.Add('overlay cancel') }
     if (-not $script:BtnAutoBest -or [string]$script:BtnAutoBest.Content -ne 'Подобрать лучшую и включить') { $fails.Add('auto label') }
     try { $shownSettings = [ZapretUiHost]::ShowSettings() } catch { $fails.Add('show settings') }
+    if (-not $script:ImgBrand.Source -or -not $script:ImgSettingsBrand.Source) { $fails.Add('UI graphics') }
+    if (-not $script:BtnRefreshHealth.IsVisible) { $fails.Add('refresh button') }
+    $script:SettingsWindow.Width = $script:SettingsWindow.MinWidth
+    $script:SettingsWindow.Height = $script:SettingsWindow.MinHeight
+    foreach ($check in @(
+        @{ Tab = $script:TabHealth; Control = $script:BtnAddCustomHealth },
+        @{ Tab = $script:TabLog; Control = $script:LogBox },
+        @{ Tab = $script:TabService; Control = $script:BtnBrowse }
+    )) {
+        $script:SettingsTabs.SelectedItem = $check.Tab
+        $script:SettingsWindow.UpdateLayout()
+        if (-not $check.Control.IsVisible -or $check.Control.ActualHeight -le 0) { $fails.Add("settings tab $($check.Tab.Name)") }
+    }
     Show-BusyOverlay 'Проверка' 'probe' -1 -AllowCancel
     if ([bool][ZapretUiHost]::SettingsIsVisible()) { $fails.Add('overlay hides settings') }
     if (-not $script:PnlOverlay -or $script:PnlOverlay.Visibility -ne 'Visible') { $fails.Add('overlay visible') }
     if (-not $script:BtnOverlayCancel -or $script:BtnOverlayCancel.Visibility -ne 'Visible') { $fails.Add('cancel visible') }
     Hide-BusyOverlay
     if (-not [bool][ZapretUiHost]::SettingsIsVisible()) { $fails.Add('settings restored') }
+
+    foreach ($themeName in @('light', 'dark')) {
+        foreach ($msg in @(Test-ThemeContrast -ThemeName $themeName)) { $fails.Add($msg) }
+    }
+    Set-UiTheme -Name $script:UiThemeName -Persist $false -Refresh $false
+
+    $script:SettingsTabs.SelectedItem = $script:TabService
+    foreach ($winPair in @(
+        @{ Win = $script:MainWindow; Name = 'main' },
+        @{ Win = $script:SettingsWindow; Name = 'settings' }
+    )) {
+        $w = $winPair.Win
+        if (-not $w) { continue }
+        foreach ($limit in @(
+            @{ W = $w.MinWidth; H = $w.MinHeight; Tag = 'min' },
+            @{ W = $w.Width; H = $w.Height; Tag = 'default' }
+        )) {
+            if ($limit.W -le 0 -or $limit.H -le 0) { continue }
+            if ($limit.W -gt [Windows.SystemParameters]::WorkArea.Width -or $limit.H -gt [Windows.SystemParameters]::WorkArea.Height) {
+                $fails.Add("$($winPair.Name) $($limit.Tag) too big")
+            }
+        }
+    }
+
     $path = Join-Path ([IO.Path]::GetTempPath()) 'ZapretGUI-uiprobe.txt'
     $text = if ($fails.Count -eq 0) { 'OK' } else { 'FAIL ' + ($fails -join '; ') }
     [IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false))
@@ -6085,7 +6674,7 @@ $window.Add_Loaded({
         }
         if ($script:ShowUpdatedNotice) {
             $shownUpdated = [ZapretUiHost]::ShowMain()
-            $updatedDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message "Оболочка успешно обновлена до $($script:GuiVersion)."
+            $updatedDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message "Оболочка успешно обновлена до $($script:GuiVersion)."
             $script:ShowUpdatedNotice = $false
         }
         $path = Resolve-ZapretPath
@@ -6138,7 +6727,7 @@ $window.Add_Closing({
         return
     }
     if ($script:TestBusy -or $script:SiteTestBusy) {
-        $answer = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'YesNo' -Message "Сейчас выполняется тест стратегий.`nЗавершить тест и закрыть программу?"
+        $answer = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'YesNo' -Message "Сейчас выполняется тест стратегий.`nЗавершить тест и закрыть программу?"
         if ($answer -ne 'Yes') {
             $e.Cancel = $true
             $script:AllowMainClose = $false
@@ -6256,7 +6845,7 @@ try {
         ) -join [Environment]::NewLine
         [IO.File]::WriteAllText($crashPath, $details, [Text.UTF8Encoding]::new($false))
     } catch { }
-    $crashDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message "$($_.Exception.Message)`nПодробности: $crashPath"
+    $crashDlg = Show-ZapretDialog -Title 'ПРОРЫВ' -Buttons 'OK' -Message "$($_.Exception.Message)`nПодробности: $crashPath"
     $sendCrash = Show-ZapretDialog -Title 'Сообщить об ошибке' -Buttons 'YesNo' -Message "Открыть баг-репорт на GitHub с этим сбоем?"
     if ($sendCrash -eq 'Yes') {
         try { Send-BugReport -SkipConfirm } catch { }

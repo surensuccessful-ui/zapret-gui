@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 [CmdletBinding()]
 param(
     [string]$OutputDirectory,
@@ -17,9 +17,10 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
 
 $sourcePath = Join-Path $PSScriptRoot 'zapret-gui.ps1'
 $versionPath = Join-Path $PSScriptRoot 'VERSION'
-$gearPath = Join-Path $PSScriptRoot 'settings-gear.png'
+$uiDirectory = Join-Path $PSScriptRoot 'assets\ui'
+$brandPath = Join-Path $uiDirectory 'brand-v3.png'
 $licensePath = Join-Path $PSScriptRoot 'LICENSE'
-foreach ($requiredPath in @($sourcePath, $versionPath, $gearPath, $licensePath)) {
+foreach ($requiredPath in @($sourcePath, $versionPath, $brandPath, $licensePath)) {
     if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
         throw "Required file not found: $requiredPath"
     }
@@ -142,15 +143,9 @@ try {
     if ($source.Contains('# <gui-logic-inline>') -or $source.Contains('zapret-gui-logic.ps1')) {
         throw 'Unable to inline zapret-gui-logic.ps1 into the compiled script.'
     }
-    $gearAssign = '$script:EmbeddedSettingsGearPngBase64 = [string]::Empty'
-    if (-not $source.Contains($gearAssign)) {
-        throw 'Unable to find the settings-gear embed assignment in the compiled script.'
-    }
-    $gearBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($gearPath))
-    $source = $source.Replace($gearAssign, ('$script:EmbeddedSettingsGearPngBase64 = ''{0}''' -f $gearBase64))
-    $iconDir = Join-Path $PSScriptRoot 'assets\ui'
-    foreach ($iconName in @('Brand', 'Gear', 'Info', 'Puzzle', 'Discord', 'Youtube')) {
-        $iconPath = Join-Path $iconDir ($iconName.ToLower() + '.png')
+    $uiImages = @{ Brand = 'brand-v3.png'; Signal = 'signal-v2.png'; Discord = 'discord.png'; Youtube = 'youtube.png' }
+    foreach ($iconName in $uiImages.Keys) {
+        $iconPath = Join-Path $uiDirectory $uiImages[$iconName]
         if (-not (Test-Path -LiteralPath $iconPath -PathType Leaf)) {
             throw "Required icon not found: $iconPath"
         }
@@ -161,7 +156,7 @@ try {
         $iconBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($iconPath))
         $source = $source.Replace($iconMarker, ('$script:EmbeddedUiIcon{0} = ''{1}''' -f $iconName, $iconBase64))
     }
-    $trayPath = Join-Path $iconDir 'tray-gear.ico'
+    $trayPath = Join-Path $uiDirectory 'tray-rocket.ico'
     $trayMarker = '$script:EmbeddedTrayGearIco = '''''
     if (-not (Test-Path -LiteralPath $trayPath -PathType Leaf)) {
         throw "Required icon not found: $trayPath"
@@ -171,16 +166,13 @@ try {
     }
     $trayBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($trayPath))
     $source = $source.Replace($trayMarker, ('$script:EmbeddedTrayGearIco = ''{0}''' -f $trayBase64))
-    if ($source.Contains($gearAssign)) {
-        throw 'Unable to embed settings-gear.png into the compiled script.'
-    }
     $compiledSourcePath = Join-Path $workDirectory 'zapret-gui.compiled.ps1'
     [IO.File]::WriteAllText($compiledSourcePath, $source, [Text.UTF8Encoding]::new($true))
 
     Add-Type -AssemblyName System.Drawing
     $iconPngPath = Join-Path $workDirectory 'app-icon.png'
     $iconPath = Join-Path $workDirectory 'app-icon.ico'
-    $sourceImage = [Drawing.Image]::FromFile($gearPath)
+    $sourceImage = [Drawing.Image]::FromFile($brandPath)
     try {
         $bitmap = [Drawing.Bitmap]::new(256, 256, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
         try {
