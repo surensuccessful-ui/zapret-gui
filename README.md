@@ -24,6 +24,12 @@
   <img src="docs/screenshots/settings-1.0.28.png" alt="Окно настроек ZAPRET GUI" width="820">
 </p>
 
+### Новое в 1.0.32
+
+- Поддержка Flowseal 2.0.0 и предыдущих сборок 1.x. Если служба не запускается после обновления, оболочка возвращает прежнюю сборку.
+- Исправлен перенос настроек из старых версий. Исходный файл рядом с программой сохраняется.
+- В ZIP для Windows включена лицензия MIT.
+
 ### Новое в 1.0.31
 
 - Тёмные значки: марка Z, настройки, о программе, жук и шапки карточек Discord и YouTube
@@ -153,6 +159,12 @@ Built with [Cursor](https://cursor.com). Python is not required.
 The GUI connects a zapret folder, installs the chosen strategy as a Windows service, and checks Discord and YouTube. It does not patch official strategy files.
 
 By default the app **registers itself in Windows Startup**. The close button **hides the window to the tray**; bypass keeps running.
+
+### What's new in 1.0.32
+
+- Supports Flowseal 2.0.0 and older 1.x builds. If the service fails to start after an update, the app returns to the previous build.
+- Settings migration from older versions works again. The original settings file alongside the app is preserved.
+- The Windows ZIP includes the MIT license.
 
 ### What's new in 1.0.31
 

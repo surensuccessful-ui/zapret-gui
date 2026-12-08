@@ -18,7 +18,8 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
 $sourcePath = Join-Path $PSScriptRoot 'zapret-gui.ps1'
 $versionPath = Join-Path $PSScriptRoot 'VERSION'
 $gearPath = Join-Path $PSScriptRoot 'settings-gear.png'
-foreach ($requiredPath in @($sourcePath, $versionPath, $gearPath)) {
+$licensePath = Join-Path $PSScriptRoot 'LICENSE'
+foreach ($requiredPath in @($sourcePath, $versionPath, $gearPath, $licensePath)) {
     if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
         throw "Required file not found: $requiredPath"
     }
@@ -258,6 +259,7 @@ try {
     }
     Copy-Item -LiteralPath $readmeSrc -Destination (Join-Path $releaseDirectory 'README.md')
     Copy-Item -LiteralPath $readmeSrc -Destination (Join-Path $releaseDirectory 'README.txt')
+    Copy-Item -LiteralPath $licensePath -Destination (Join-Path $releaseDirectory 'LICENSE')
     Copy-Item -LiteralPath $versionPath -Destination (Join-Path $releaseDirectory 'VERSION')
     [IO.File]::WriteAllText((Join-Path $releaseDirectory 'RELEASE_DATE'), $releaseDate, [Text.UTF8Encoding]::new($false))
 

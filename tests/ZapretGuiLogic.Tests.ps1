@@ -1,5 +1,37 @@
 . (Join-Path $PSScriptRoot '..\zapret-gui-logic.ps1')
 
+Describe 'Flowseal engine discovery' {
+    It 'finds Flowseal 1.x and 2.x in their release directories' {
+        $v1 = Join-Path $TestDrive 'Flowseal 1.x'
+        $v2 = Join-Path $TestDrive 'Flowseal 2.x'
+        New-Item -ItemType Directory -Path (Join-Path $v1 'bin'), (Join-Path $v2 'bin') -Force | Out-Null
+        $oldEngine = Join-Path $v1 'bin\winws.exe'
+        $newEngine = Join-Path $v2 'bin\winws2.exe'
+        New-Item -ItemType File -Path $oldEngine, $newEngine | Out-Null
+        Get-ZapretEnginePath $v1 | Should Be $oldEngine
+        Get-ZapretEnginePath $v2 | Should Be $newEngine
+        Find-ZapretInTree $v2 2 | Should Be $v2
+    }
+
+    It 'finds both generations of strategy files and sorts numbered strategies' {
+        Set-Content -LiteralPath (Join-Path $TestDrive 'general (ALT10).bat') -Value 'start "%BIN%winws.exe"'
+        Set-Content -LiteralPath (Join-Path $TestDrive 'general (ALT2).bat') -Value 'start "%BIN%winws2.exe"'
+        Set-Content -LiteralPath (Join-Path $TestDrive 'service.bat') -Value 'start "%BIN%winws2.exe"'
+        ((Get-StrategyBats $TestDrive).Name -join ',') | Should Be 'general (ALT2).bat,general (ALT10).bat'
+    }
+}
+
+Describe 'Flowseal process ownership' {
+    It 'includes both engine generations in the connected folder and excludes sibling folders' {
+        Mock Get-CimInstance {
+            [pscustomobject]@{ ProcessId = 1; ExecutablePath = 'C:\Flowseal\bin\winws.exe' }
+            [pscustomobject]@{ ProcessId = 2; ExecutablePath = 'C:\Flowseal\bin\winws2.exe' }
+            [pscustomobject]@{ ProcessId = 3; ExecutablePath = 'C:\Flowseal-backup\bin\winws2.exe' }
+        } -ParameterFilter { $Filter -eq "Name = 'winws.exe' OR Name = 'winws2.exe'" }
+        ((Get-OwnedZapretProcess 'C:\Flowseal').ProcessId -join ',') | Should Be '1,2'
+    }
+}
+
 Describe 'Compare-ZapretVersion' {
     It 'orders numeric versions' {
         Compare-ZapretVersion '1.0.30' '1.0.28' | Should Be 1

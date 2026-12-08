@@ -926,7 +926,7 @@ function Add-SettingsCandidate {
         [System.Collections.Generic.List[string]]$List,
         [string]$Path
     )
-    if (-not $List -or [string]::IsNullOrWhiteSpace($Path)) { return }
+    if ($null -eq $List -or [string]::IsNullOrWhiteSpace($Path)) { return }
     foreach ($existing in $List) {
         if ([string]::Equals($existing, $Path, [StringComparison]::OrdinalIgnoreCase)) { return }
     }
@@ -937,7 +937,7 @@ function Add-SettingsCandidate {
 
 function Get-LegacySettingsCandidatePaths {
     $list = [System.Collections.Generic.List[string]]::new()
-    $appDataDir = Join-Path $env:APPDATA 'ZapretGUI'
+    $appDataDir = Join-Path (Get-GuiStateRoot) 'ZapretGUI'
     $localDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'ZapretGUI' } else { '' }
     $tempDir = if ($env:TEMP) { Join-Path $env:TEMP 'ZapretGUI' } else { '' }
     Add-SettingsCandidate -List $list -Path (Join-Path $appDataDir 'settings.json')
@@ -987,7 +987,7 @@ function Test-SettingsJsonFile {
     if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
     try {
         $parsed = [IO.File]::ReadAllText($Path) | ConvertFrom-Json
-        return ($null -ne $parsed)
+        return ($parsed -is [System.Management.Automation.PSCustomObject])
     } catch {
         return $false
     }
@@ -1049,12 +1049,6 @@ function Initialize-GuiSettingsStore {
     }
     Update-SettingsSchema
     Write-GuiSettingsPointer -SettingsFile $script:SettingsPath
-    $sidecar = Join-Path $script:AppDir 'zapret-gui.settings.json'
-    if ($script:AppDir -and (Test-Path -LiteralPath $sidecar) -and -not [string]::Equals($sidecar, $script:SettingsPath, [StringComparison]::OrdinalIgnoreCase)) {
-        if (Test-SettingsJsonFile $script:SettingsPath) {
-            try { Remove-Item -LiteralPath $sidecar -Force -ErrorAction SilentlyContinue } catch { }
-        }
-    }
 }
 
 function Save-Settings {
@@ -1474,23 +1468,11 @@ function Send-BugReport {
     }
 }
 
-function Get-StrategyBats {
-    param([string]$Root)
-    if (-not $Root -or -not (Test-Path -LiteralPath $Root)) { return @() }
-    Get-ChildItem -LiteralPath $Root -File -Filter '*.bat' -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.Name -notmatch '^(service|zapret-gui)' -and
-            (Select-String -LiteralPath $_.FullName -Pattern 'winws\.exe' -Quiet -ErrorAction SilentlyContinue)
-        } |
-        Sort-Object { [regex]::Replace($_.Name, '(\d+)', { param($m) $m.Value.PadLeft(8, '0') }) }
-}
-
 function Test-ZapretRoot {
     param([string]$Path)
     if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path -LiteralPath $Path)) { return $false }
     if (Test-Path -LiteralPath (Join-Path $Path 'service.bat')) { return $true }
-    if (Test-Path -LiteralPath (Join-Path $Path 'bin\winws.exe')) { return $true }
-    if (Test-Path -LiteralPath (Join-Path $Path 'winws.exe')) { return $true }
+    if (Get-ZapretEnginePath $Path) { return $true }
     if (Test-Path -LiteralPath (Join-Path $Path 'lists')) { return $true }
     return @((Get-StrategyBats $Path)).Count -gt 0
 }
@@ -1503,7 +1485,7 @@ function Find-ZapretNear {
     Get-ChildItem -LiteralPath $Base -Directory -ErrorAction SilentlyContinue | ForEach-Object {
         $name = $_.Name
         $looksLike = $name -match 'zapret|discord.?youtube|winws|flowseal'
-        if ($looksLike -or (Test-Path -LiteralPath (Join-Path $_.FullName 'service.bat')) -or (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\winws.exe'))) {
+        if ($looksLike -or (Test-Path -LiteralPath (Join-Path $_.FullName 'service.bat')) -or (Get-ZapretEnginePath $_.FullName)) {
             if (Test-ZapretRoot $_.FullName) { $found.Add($_.FullName) }
         }
     }
@@ -1667,28 +1649,31 @@ function Offer-FullStrategyTest {
 function Complete-ZapretUpdate {
     param([string]$NewPath, [string]$StrategyName)
     $oldRoot = [string]$script:UpdateFromRoot
+    $snapshot = Get-ZapretRuntimeSnapshot
     Copy-ZapretUserLists -FromRoot $oldRoot -ToRoot $NewPath
     Set-ZapretRoot $NewPath
     Hide-BusyOverlay
     Show-WindowsNotify 'ZAPRET GUI' "Zapret обновлён до $($script:Version)."
     if ([string]::IsNullOrWhiteSpace($StrategyName)) {
+        Exit-GuiOperation
+        $script:SetupHandoff = $true
         Offer-FullStrategyTest 'Новая сборка zapret установлена, но предыдущая стратегия неизвестна.'
         return
     }
     if (-not (Test-ComboHasItem $script:CmbStrategy $StrategyName)) {
+        Exit-GuiOperation
+        $script:SetupHandoff = $true
         Offer-FullStrategyTest "Стратегия $StrategyName отсутствует в новой сборке zapret."
         return
     }
     $script:StrategyRefreshSilent = $true
     try { $script:CmbStrategy.SelectedItem = $StrategyName } finally { $script:StrategyRefreshSilent = $false }
     try {
-        $script:InstallVerifyBypass = $true
-        Start-ZapretServiceInstall -StrategyName $StrategyName -Nested
+        Start-ZapretServiceInstall -StrategyName $StrategyName -Nested -Snapshot $snapshot -VerifyConnectivity
         $script:SetupHandoff = $true
     } catch {
-        $script:InstallVerifyBypass = $false
-        Hide-BusyOverlay
-        Offer-FullStrategyTest "Не удалось запустить $StrategyName на новой сборке: $($_.Exception.Message)"
+        Set-ZapretRoot $oldRoot -Silent
+        throw
     }
 }
 
@@ -2279,15 +2264,17 @@ function Exit-GuiOperation {
     $script:GuiOperationLock = $false
 }
 
-function Find-ZapretInTree {
-    param([string]$Root, [int]$Depth = 3)
-    if (Test-ZapretRoot $Root) { return $Root }
-    if ($Depth -le 0) { return $null }
-    foreach ($dir in @(Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue)) {
-        $hit = Find-ZapretInTree -Root $dir.FullName -Depth ($Depth - 1)
-        if ($hit) { return $hit }
+function New-ZapretRunspace {
+    param([string[]]$Functions = @('Get-OwnedZapretProcess', 'Stop-OwnedWinws', 'Wait-OwnedWinws', 'Test-ZapretEnginePathOwner'))
+    $state = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    foreach ($name in $Functions) {
+        $command = Get-Command -Name $name -CommandType Function -ErrorAction Stop
+        $state.Commands.Add([System.Management.Automation.Runspaces.SessionStateFunctionEntry]::new($name, $command.Definition))
     }
-    return $null
+    $runspace = [runspacefactory]::CreateRunspace($state)
+    $runspace.ApartmentState = 'MTA'
+    $runspace.Open()
+    return $runspace
 }
 
 function Start-ZapretAutoSetup {
@@ -2313,8 +2300,7 @@ function Start-ZapretAutoSetup {
     $destRoot = $script:AppDir
     $api = $script:GithubApiUrl
     $versionUrl = $script:GithubVersionUrl
-    $rs = [runspacefactory]::CreateRunspace()
-    $rs.Open()
+    $rs = New-ZapretRunspace -Functions 'Find-ZapretInTree', 'Get-ZapretEnginePath'
     $ps = [powershell]::Create()
     $ps.Runspace = $rs
     $setupPipeline = $ps.AddScript({
@@ -2396,18 +2382,8 @@ function Start-ZapretAutoSetup {
             New-Item -ItemType Directory -Path $extract -Force | Out-Null
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extract)
-            function FindTree($root, $depth) {
-                if (Test-Path (Join-Path $root 'service.bat')) { return $root }
-                if (Test-Path (Join-Path $root 'bin\winws.exe')) { return $root }
-                if ($depth -le 0) { return $null }
-                foreach ($d in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
-                    $h = FindTree $d.FullName ($depth - 1)
-                    if ($h) { return $h }
-                }
-                return $null
-            }
-            $found = FindTree $extract 4
-            if (-not $found) { Fail 'В архиве не найдена сборка zapret (service.bat / winws.exe).'; return }
+            $found = Find-ZapretInTree -Root $extract -Depth 4
+            if (-not $found) { Fail 'В архиве не найден winws.exe или winws2.exe.'; return }
             $leaf = Split-Path -Leaf $found
             if ($leaf -eq 'extract' -or $leaf -eq 'bin') { $leaf = "zapret-discord-youtube-$version" }
             $dest = Join-Path $DestRoot $leaf
@@ -2724,11 +2700,10 @@ function Get-InstalledStrategy {
 
 function Get-ZapretState {
     $svc = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue
-    $winws = @(Get-Process -Name 'winws' -ErrorAction SilentlyContinue)
+    $winws = @(Get-Process -Name 'winws', 'winws2' -ErrorAction SilentlyContinue)
     $svcRunning = [bool]($svc -and $svc.Status -eq 'Running')
     $ours = $false
     $other = $false
-    $bin = [string]$script:Bin
     $root = [string]$script:Root
     foreach ($proc in $winws) {
         $path = ''
@@ -2736,10 +2711,7 @@ function Get-ZapretState {
         if (-not $path) {
             try { $path = [string]$proc.MainModule.FileName } catch { $path = '' }
         }
-        if ($path -and (
-            ($bin -and $path.StartsWith($bin, [StringComparison]::OrdinalIgnoreCase)) -or
-            ($root -and $path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase))
-        )) {
+        if (Test-ZapretEnginePathOwner -Path $path -Root $root) {
             $ours = $true
         } else {
             $other = $true
@@ -2779,43 +2751,7 @@ function Stop-Zapret {
         Stop-Service -Name 'zapret' -Force -ErrorAction SilentlyContinue
         if (-not $Quiet) { Add-Log 'Служба zapret остановлена' '#E8C36A' }
     }
-    Stop-OwnedWinws
-}
-
-function Get-OwnedWinwsPrefix {
-    param([string]$Root)
-    if ([string]::IsNullOrWhiteSpace($Root)) { return '' }
-    return ($Root.TrimEnd('\') + '\')
-}
-
-function Stop-OwnedWinws {
-    param([string]$Root = $script:Root)
-    $prefix = Get-OwnedWinwsPrefix $Root
-    if (-not $prefix) { return }
-    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-        $path = [string]$p.ExecutablePath
-        if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-            Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
-function Wait-OwnedWinws {
-    param([string]$Root = $script:Root, [int]$TimeoutMs = 8000)
-    $prefix = Get-OwnedWinwsPrefix $Root
-    if (-not $prefix) { return $false }
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
-        foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-            $path = [string]$p.ExecutablePath
-            if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                Start-Sleep -Milliseconds 400
-                return $true
-            }
-        }
-        Start-Sleep -Milliseconds 200
-    }
-    return $false
+    Stop-OwnedWinws -Root $script:Root
 }
 
 function Get-ZapretServiceImagePath {
@@ -2862,6 +2798,7 @@ function Restore-ZapretServiceImage {
 function Get-ZapretRuntimeSnapshot {
     $state = Get-ZapretState
     return @{
+        Root             = [string]$script:Root
         ServiceInstalled = [bool]$state.ServiceInstalled
         ServiceRunning   = [bool]$state.ServiceRunning
         ManualRunning    = [bool]($state.ThisBuildRunning -and -not $state.ServiceInstalled)
@@ -2874,7 +2811,7 @@ function Get-ZapretRuntimeSnapshot {
 function Restore-ZapretRuntimeSnapshot {
     param($Snap)
     if (-not $Snap) { return }
-    Stop-OwnedWinws
+    Stop-OwnedWinws -Root $script:Root
     if ($Snap.ServiceInstalled) {
         if (-not [string]::IsNullOrWhiteSpace([string]$Snap.ImagePath)) {
             $imageBefore = [string](Get-ZapretServiceImagePath)
@@ -2910,7 +2847,7 @@ function Suspend-ZapretForSiteTest {
         Stop-Service -Name 'zapret' -Force -ErrorAction Stop
         Add-Log 'Служба zapret временно остановлена для теста сайтов' '#E8C36A'
     }
-    Stop-OwnedWinws
+    Stop-OwnedWinws -Root $script:Root
 }
 
 function Start-StrategyFile {
@@ -2965,23 +2902,6 @@ function Start-InstalledZapretService {
     Add-Log "Установленная служба zapret запущена автоматически$strategy" '#3DDC97'
     Refresh-Status
     Start-LiveHealthCheck -Force
-}
-
-function Wait-Winws {
-    param([int]$TimeoutMs = 8000)
-    $prefix = Get-OwnedWinwsPrefix
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
-        foreach ($proc in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-            $path = [string]$proc.ExecutablePath
-            if ($prefix -and $path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                Start-Sleep -Milliseconds 400
-                return $true
-            }
-        }
-        Start-Sleep -Milliseconds 200
-    }
-    return $false
 }
 
 function Invoke-LoadUserLists {
@@ -3480,95 +3400,42 @@ function Remove-ZapretService {
     Stop-Zapret -Quiet
 }
 
-function Get-OwnedWinwsCommandLine {
-    param([string]$Root = $script:Root)
-    $prefix = Get-OwnedWinwsPrefix $Root
-    if (-not $prefix) { return $null }
-    foreach ($proc in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-        $path = [string]$proc.ExecutablePath
-        if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and $proc.CommandLine) {
-            return [string]$proc.CommandLine
-        }
-    }
-    return $null
-}
-
-function Get-WinwsCommandLine {
-    return (Get-OwnedWinwsCommandLine)
-}
-
 function Start-ZapretServiceInstall {
-    param([string]$StrategyName, [switch]$Nested)
+    param([string]$StrategyName, [switch]$Nested, [hashtable]$Snapshot, [switch]$VerifyConnectivity)
     if ([string]::IsNullOrWhiteSpace($StrategyName)) { throw 'Нет стратегии для установки в службу.' }
     if (-not $Nested) {
         if ($script:GuiOperationLock) { return }
         $script:GuiOperationLock = $true
-        $script:InstallSnapshot = Get-ZapretRuntimeSnapshot
+        $Snapshot = Get-ZapretRuntimeSnapshot
     } else {
-        $script:InstallSnapshot = $script:TestSnapshot
+        if (-not $Snapshot) { $Snapshot = $script:TestSnapshot }
     }
+    $script:InstallSnapshot = $Snapshot
     $installOwnsLock = -not $Nested
     try {
     $bat = Join-Path $script:Root $StrategyName
     if (-not (Test-Path -LiteralPath $bat)) { throw "Стратегия не найдена: $StrategyName" }
-    $winws = Join-Path $script:Root 'bin\winws.exe'
-    if (-not (Test-Path -LiteralPath $winws)) { $winws = Join-Path $script:Root 'winws.exe' }
-    if (-not (Test-Path -LiteralPath $winws)) { throw 'winws.exe не найден в этой сборке zapret.' }
+    if (-not (Get-ZapretEnginePath $script:Root)) { throw 'В этой сборке zapret не найден winws.exe или winws2.exe.' }
 
     $script:TestBusy = $true
     Set-TestUi $true
     Show-BusyOverlay 'Установка службы' $StrategyName -1 -AllowCancel
     Add-Log "Ставлю службу zapret для $StrategyName (автозапуск с Windows)..." '#6EC6FF'
-    $sync = [hashtable]::Synchronized(@{ Done = $false; Error = ''; Strategy = $StrategyName; Cancel = $false })
+    $sync = [hashtable]::Synchronized(@{
+        Done = $false; Error = ''; Strategy = $StrategyName; Cancel = $false
+        ServiceCreated = $false; ConnectivityFailed = $false
+    })
     $script:InstallSync = $sync
     $root = [string]$script:Root
     $queue = $script:LogQueue
     $serviceBat = Join-Path $root 'service.bat'
-    $script:InstallRs = [runspacefactory]::CreateRunspace()
-    $script:InstallRs.ApartmentState = 'MTA'
-    $script:InstallRs.Open()
+    $script:InstallRs = New-ZapretRunspace -Functions 'Get-OwnedZapretProcess', 'Stop-OwnedWinws', 'Wait-OwnedWinws', 'Test-ZapretEnginePathOwner', 'Test-BypassLooksWorking'
     $ps = [powershell]::Create()
     $ps.Runspace = $script:InstallRs
     $installPipeline = $ps.AddScript({
-        param($Root, $StrategyName, $Bat, $ServiceBat, $Queue, $Sync)
+        param($Root, $StrategyName, $Bat, $ServiceBat, $Queue, $Sync, $PreviousRoot, $VerifyConnectivity)
         function QLog($msg, $color) {
             $Queue.Enqueue([pscustomobject]@{ Message = $msg; Color = $color; Time = Get-Date })
-        }
-        function Prefix { return ($Root.TrimEnd('\') + '\') }
-        function StopOwned {
-            $prefix = Prefix
-            foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-                $path = [string]$p.ExecutablePath
-                if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
-                }
-            }
-        }
-        function WaitOwned([int]$TimeoutMs) {
-            $prefix = Prefix
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
-                if ($Sync.Cancel) { return $false }
-                foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-                    $path = [string]$p.ExecutablePath
-                    if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                        Start-Sleep -Milliseconds 400
-                        return $true
-                    }
-                }
-                Start-Sleep -Milliseconds 200
-            }
-            return $false
-        }
-        function OwnedCommand {
-            $prefix = Prefix
-            foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-                $path = [string]$p.ExecutablePath
-                if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and $p.CommandLine) {
-                    return [string]$p.CommandLine
-                }
-            }
-            return $null
         }
         try {
             if ($Sync.Cancel) { throw 'Установка службы отменена.' }
@@ -3587,16 +3454,18 @@ function Start-ZapretServiceInstall {
                 try { Stop-Service -Name 'zapret' -Force -ErrorAction SilentlyContinue } catch { }
                 & "$env:SystemRoot\System32\sc.exe" delete zapret | Out-Null
             }
-            StopOwned
+            if ($PreviousRoot -and $PreviousRoot -ne $Root) { Stop-OwnedWinws -Root $PreviousRoot }
+            Stop-OwnedWinws -Root $Root
             $psi = New-Object Diagnostics.ProcessStartInfo
             $psi.FileName = $Bat
             $psi.WorkingDirectory = $Root
             $psi.UseShellExecute = $true
             $psi.WindowStyle = 'Hidden'
             $started = [Diagnostics.Process]::Start($psi)
-            if (-not (WaitOwned 12000)) { throw 'winws.exe этой сборки не запустился — службу поставить нельзя.' }
-            $cmd = OwnedCommand
-            if ([string]::IsNullOrWhiteSpace($cmd)) { throw 'Не удалось прочитать командную строку winws.exe.' }
+            if (-not (Wait-OwnedWinws -Root $Root -TimeoutMs 12000 -Sync $Sync)) { throw 'Движок этой сборки не запустился — службу поставить нельзя.' }
+            $process = Get-OwnedZapretProcess $Root | Where-Object CommandLine | Select-Object -First 1
+            $cmd = [string]$process.CommandLine
+            if ([string]::IsNullOrWhiteSpace($cmd)) { throw 'Не удалось прочитать командную строку движка.' }
             QLog 'Командная строка службы получена' '#8B9BB4'
             if ($cmd.StartsWith('"')) {
                 $end = $cmd.IndexOf('"', 1)
@@ -3609,17 +3478,19 @@ function Start-ZapretServiceInstall {
                     $winArgs = $cmd.Substring($sp + 1).Trim()
                 }
             }
-            $prefix = Prefix
-            if ($exePath -and -not $exePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            if (-not (Test-ZapretEnginePathOwner -Path $exePath -Root $Root)) {
                 throw 'Командная строка winws не принадлежит подключённой папке.'
             }
-            StopOwned
+            Stop-OwnedWinws -Root $Root
             if ($Sync.Cancel) { throw 'Установка службы отменена.' }
             try { Stop-Service -Name 'zapret' -Force -ErrorAction SilentlyContinue } catch { }
             & "$env:SystemRoot\System32\sc.exe" delete zapret | Out-Null
             $image = ('"{0}" {1}' -f $exePath, $winArgs).Trim()
             $createOut = & "$env:SystemRoot\System32\sc.exe" create zapret binPath= $image DisplayName= zapret start= auto 2>&1 | Out-String
+            $createExitCode = $LASTEXITCODE
             QLog $createOut.Trim() '#8B9BB4'
+            if ($createExitCode -ne 0) { throw "Не удалось создать службу zapret: $($createOut.Trim())" }
+            $Sync.ServiceCreated = $true
             & "$env:SystemRoot\System32\sc.exe" description zapret "Zapret DPI bypass software" | Out-Null
             $valueName = [IO.Path]::GetFileNameWithoutExtension($StrategyName)
             $regPath = 'HKLM:\System\CurrentControlSet\Services\zapret'
@@ -3636,12 +3507,15 @@ function Start-ZapretServiceInstall {
                 Start-Sleep -Milliseconds 300
             }
             if (-not $running) { throw 'Служба создана, но не запустилась. Откройте service.bat → Check Status.' }
+            if ($VerifyConnectivity) {
+                $Sync.ConnectivityFailed = -not (Test-BypassLooksWorking)
+            }
             $Sync.Done = $true
         } catch {
             $Sync.Error = $_.Exception.Message
             $Sync.Done = $true
         }
-    }).AddArgument($root).AddArgument($StrategyName).AddArgument($bat).AddArgument($serviceBat).AddArgument($queue).AddArgument($sync)
+    }).AddArgument($root).AddArgument($StrategyName).AddArgument($bat).AddArgument($serviceBat).AddArgument($queue).AddArgument($sync).AddArgument([string]$Snapshot.Root).AddArgument([bool]$VerifyConnectivity)
     $script:InstallPs = $ps
     $script:InstallHandle = $ps.BeginInvoke()
     } catch {
@@ -3661,7 +3535,6 @@ function Finish-GuiOperation {
     $script:TestSnapshot = $null
     $script:InstallSnapshot = $null
     $script:InstallSync = $null
-    $script:InstallVerifyBypass = $false
     Set-TestUi $false
     Hide-BusyOverlay
     Exit-GuiOperation
@@ -3678,7 +3551,17 @@ function Complete-ZapretServiceInstall {
     try { $script:InstallRs.Close(); $script:InstallRs.Dispose() } catch { }
     if ($sync.Error) {
         Add-Log "Установка службы не удалась: $($sync.Error)" '#FF8A8A'
-        try { Restore-ZapretRuntimeSnapshot $script:InstallSnapshot } catch {
+        try {
+            if ($sync.ServiceCreated -and -not $script:InstallSnapshot.ServiceInstalled) {
+                Remove-ZapretService -Quiet
+            }
+            $previousRoot = [string]$script:InstallSnapshot.Root
+            if ($previousRoot -and $previousRoot -ne $script:Root) {
+                Stop-OwnedWinws -Root $script:Root
+                Set-ZapretRoot $previousRoot -Silent
+            }
+            Restore-ZapretRuntimeSnapshot $script:InstallSnapshot
+        } catch {
             Add-Log $_.Exception.Message '#FF8A8A'
         }
         $errDlg = Show-ZapretDialog -Title 'ZAPRET GUI' -Buttons 'OK' -Message ([string]$sync.Error)
@@ -3691,11 +3574,9 @@ function Complete-ZapretServiceInstall {
     }
     Save-SettingsSafe
     Add-Log "Готово: $name работает как служба и будет стартовать вместе с Windows." '#3DDC97'
-    $verifyBypass = [bool]$script:InstallVerifyBypass
-    $script:InstallVerifyBypass = $false
     Finish-GuiOperation
     Start-LiveHealthCheck -Force
-    if ($verifyBypass -and -not (Test-BypassLooksWorking)) {
+    if ($sync.ConnectivityFailed) {
         Offer-FullStrategyTest "Стратегия $name не проходит проверку Discord/YouTube на новой сборке."
     }
 }
@@ -3719,7 +3600,7 @@ function Suspend-ZapretForStrategyTest {
         Stop-Service -Name 'zapret' -Force -ErrorAction Stop
         Add-Log 'Служба zapret временно остановлена для автотеста' '#E8C36A'
     }
-    Stop-OwnedWinws
+    Stop-OwnedWinws -Root $script:Root
 }
 
 function Start-StrategyTestsSafe {
@@ -3750,41 +3631,13 @@ function Start-StrategyTestsSafe {
         } else {
             Add-Log ("Старт теста: {0} стратегий, {1} целей" -f $StrategyNames.Count, $targets.Count) '#6EC6FF'
         }
-        $script:TestRunspace = [runspacefactory]::CreateRunspace()
-        $script:TestRunspace.ApartmentState = 'MTA'
-        $script:TestRunspace.Open()
+        $script:TestRunspace = New-ZapretRunspace
         $ps = [powershell]::Create()
         $ps.Runspace = $script:TestRunspace
         $testPipeline = $ps.AddScript({
             param($Root, $Names, $Targets, $Queue, $Sync)
             function QLog($msg, $color) {
                 $Queue.Enqueue([pscustomobject]@{ Message = $msg; Color = $color; Time = Get-Date })
-            }
-            function Prefix { return ($Root.TrimEnd('\') + '\') }
-            function StopOwned {
-                $prefix = Prefix
-                foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-                    $path = [string]$p.ExecutablePath
-                    if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
-                    }
-                }
-                Start-Sleep -Milliseconds 250
-            }
-            function WaitOwned([int]$TimeoutMs) {
-                $prefix = Prefix
-                $sw = [Diagnostics.Stopwatch]::StartNew()
-                while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
-                    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-                        $path = [string]$p.ExecutablePath
-                        if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                            Start-Sleep -Milliseconds 400
-                            return $true
-                        }
-                    }
-                    Start-Sleep -Milliseconds 200
-                }
-                return $false
             }
             function Test-UrlCode([string]$Url) {
                 $raw = & curl.exe @('-s', '-o', 'NUL', '-w', '%{http_code}', '-m', '6', '--connect-timeout', '3', '--tlsv1.2', $Url) 2>$null
@@ -3806,7 +3659,8 @@ function Start-StrategyTestsSafe {
                     $bat = Join-Path $Root $name
                     QLog ("[{0}/{1}] {2}" -f $i, $Names.Count, $name) '#E8C36A'
                     $report.Add("Config: $name")
-                    StopOwned
+                    Stop-OwnedWinws -Root $Root
+                    Start-Sleep -Milliseconds 250
                     try {
                         $psi = New-Object Diagnostics.ProcessStartInfo
                         $psi.FileName = $bat
@@ -3818,7 +3672,7 @@ function Start-StrategyTestsSafe {
                         QLog "  не удалось запустить: $($_.Exception.Message)" '#FF8A8A'
                         continue
                     }
-                    if (-not (WaitOwned 8000)) {
+                    if (-not (Wait-OwnedWinws -Root $Root -TimeoutMs 8000 -Sync $Sync)) {
                         QLog '  winws этой сборки не стартовал, стратегия пропущена' '#FF8A8A'
                         $report.Add('  START FAILED')
                         if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
@@ -3839,7 +3693,8 @@ function Start-StrategyTestsSafe {
                         }
                         $report.Add($line)
                     }
-                    StopOwned
+                    Stop-OwnedWinws -Root $Root
+                    Start-Sleep -Milliseconds 250
                     if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
                     $report.Add("  OK=$okCount")
                     $report.Add('')
@@ -3849,7 +3704,8 @@ function Start-StrategyTestsSafe {
             } catch {
                 QLog "Автотест остановился: $($_.Exception.Message)" '#FF8A8A'
             } finally {
-                StopOwned
+                Stop-OwnedWinws -Root $Root
+                Start-Sleep -Milliseconds 250
                 if ($Sync.Cancel) { $Sync.Cancelled = $true }
                 if ($best -and $bestOk -gt 0) {
                     QLog "Лучшая стратегия: $best (OK=$bestOk)" '#3DDC97'
@@ -4188,9 +4044,7 @@ function Start-SiteStrategyTests {
     $root = $script:Root
     $logQ = $script:LogQueue
     $uiQ = $script:SiteTestLogQueue
-    $script:SiteTestRunspace = [runspacefactory]::CreateRunspace()
-    $script:SiteTestRunspace.ApartmentState = 'MTA'
-    $script:SiteTestRunspace.Open()
+    $script:SiteTestRunspace = New-ZapretRunspace
     $ps = [powershell]::Create()
     $ps.Runspace = $script:SiteTestRunspace
     $nameList = [System.Collections.Generic.List[string]]::new()
@@ -4201,31 +4055,6 @@ function Start-SiteStrategyTests {
             $item = [pscustomobject]@{ Message = $msg; Color = $color; Time = Get-Date }
             $LogQueue.Enqueue($item)
             $UiQueue.Enqueue($item)
-        }
-        function StopOwned {
-            $prefix = $Root.TrimEnd('\') + '\'
-            foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-                $path = [string]$p.ExecutablePath
-                if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                    Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
-                }
-            }
-            Start-Sleep -Milliseconds 250
-        }
-        function WaitOwned([int]$TimeoutMs) {
-            $prefix = $Root.TrimEnd('\') + '\'
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
-                foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'winws.exe'" -ErrorAction SilentlyContinue)) {
-                    $path = [string]$p.ExecutablePath
-                    if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                        Start-Sleep -Milliseconds 400
-                        return $true
-                    }
-                }
-                Start-Sleep -Milliseconds 200
-            }
-            return $false
         }
         function CheckUrl([string]$Url) {
             $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -4253,7 +4082,8 @@ function Start-SiteStrategyTests {
                 $bat = Join-Path $Root $name
                 QLog ("[{0}/{1}] {2}" -f $i, $Names.Count, $name) '#E8C36A'
                 $report.Add("Config: $name")
-                StopOwned
+                Stop-OwnedWinws -Root $Root
+                Start-Sleep -Milliseconds 250
                 try {
                     $psi = New-Object Diagnostics.ProcessStartInfo
                     $psi.FileName = $bat
@@ -4266,7 +4096,7 @@ function Start-SiteStrategyTests {
                     $report.Add('  START FAILED')
                     continue
                 }
-                if (-not (WaitOwned 8000)) {
+                if (-not (Wait-OwnedWinws -Root $Root -TimeoutMs 8000 -Sync $Sync)) {
                     QLog '  winws этой сборки не стартовал, стратегия пропущена' '#FF8A8A'
                     $report.Add('  START FAILED')
                     if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
@@ -4286,7 +4116,8 @@ function Start-SiteStrategyTests {
                     }
                     $report.Add($line)
                 }
-                StopOwned
+                Stop-OwnedWinws -Root $Root
+                Start-Sleep -Milliseconds 250
                 if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
                 $report.Add("  OPEN=$okUrls / $($Targets.Count)")
                 $report.Add('')
@@ -4297,7 +4128,8 @@ function Start-SiteStrategyTests {
             QLog "Тест сайтов остановился: $($_.Exception.Message)" '#FF8A8A'
             $Sync.Error = $_.Exception.Message
         } finally {
-            StopOwned
+            Stop-OwnedWinws -Root $Root
+            Start-Sleep -Milliseconds 250
             if ($Sync.Cancel) { $Sync.Cancelled = $true }
             if ($best -and $bestOk -gt 0) {
                 QLog "Лучшая для этих сайтов: $best (открылось $bestOk)" '#3DDC97'
@@ -4392,7 +4224,7 @@ function Set-ZapretRoot {
     param([string]$Path, [switch]$Silent)
     $Path = $Path.Trim().Trim('"')
     if (-not (Test-ZapretRoot $Path)) {
-        throw "Это не папка zapret: нет service.bat, winws.exe или стратегий.`n$Path"
+        throw "Это не папка zapret: нет service.bat, движка или стратегий.`n$Path"
     }
     $script:Root = [IO.Path]::GetFullPath($Path)
     $script:Lists = Join-Path $script:Root 'lists'

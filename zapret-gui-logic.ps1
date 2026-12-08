@@ -1,6 +1,69 @@
-# Pure helpers for ZAPRET GUI. No windows, services, or network.
+# Shared helpers for ZAPRET GUI. No WPF, service changes, or network requests.
 # build-exe.ps1 inlines this file into the compiled EXE so an update
 # stays a single ZapretGUI.exe for people who already installed it.
+
+function Get-ZapretEnginePath {
+    param([string]$Root)
+    if ([string]::IsNullOrWhiteSpace($Root)) { return }
+    foreach ($relativePath in @('bin\winws2.exe', 'bin\winws.exe', 'winws2.exe', 'winws.exe')) {
+        $path = Join-Path $Root $relativePath
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    }
+}
+
+function Test-ZapretEnginePathOwner {
+    param([string]$Path, [string]$Root)
+    if ([string]::IsNullOrWhiteSpace($Path) -or [string]::IsNullOrWhiteSpace($Root)) { return $false }
+    return $Path.StartsWith($Root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-StrategyBats {
+    param([string]$Root)
+    if (-not $Root -or -not (Test-Path -LiteralPath $Root -PathType Container)) { return }
+    Get-ChildItem -LiteralPath $Root -File -Filter '*.bat' -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -notmatch '^(service|zapret-gui)' -and
+            (Select-String -LiteralPath $_.FullName -Pattern '\bwinws2?\.exe\b' -Quiet -ErrorAction SilentlyContinue)
+        } |
+        Sort-Object { [regex]::Replace($_.Name, '(\d+)', { param($m) $m.Value.PadLeft(8, '0') }) }
+}
+
+function Find-ZapretInTree {
+    param([string]$Root, [int]$Depth)
+    if (Get-ZapretEnginePath $Root) { return $Root }
+    if ($Depth -le 0) { return }
+    foreach ($dir in @(Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue)) {
+        $hit = Find-ZapretInTree -Root $dir.FullName -Depth ($Depth - 1)
+        if ($hit) { return $hit }
+    }
+}
+
+function Get-OwnedZapretProcess {
+    param([string]$Root)
+    if ([string]::IsNullOrWhiteSpace($Root)) { return }
+    Get-CimInstance Win32_Process -Filter "Name = 'winws.exe' OR Name = 'winws2.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { Test-ZapretEnginePathOwner -Path $_.ExecutablePath -Root $Root }
+}
+
+function Stop-OwnedWinws {
+    param([string]$Root)
+    Get-OwnedZapretProcess $Root |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
+function Wait-OwnedWinws {
+    param([string]$Root, [int]$TimeoutMs, $Sync)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.ElapsedMilliseconds -lt $TimeoutMs) {
+        if ($Sync.Cancel) { return $false }
+        if (Get-OwnedZapretProcess $Root) {
+            Start-Sleep -Milliseconds 400
+            return (-not $Sync.Cancel)
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    return $false
+}
 
 function Compare-ZapretVersion {
     param([string]$A, [string]$B)
